@@ -171,6 +171,11 @@ button{font-family:inherit;cursor:pointer}
 .row button.ghost{color:var(--grey);border-color:var(--hair)}
 .err{margin:12px 0 0;font-size:11.5px;line-height:1.5;color:var(--amber);text-align:left}
 #build{text-align:center;font-size:8px;letter-spacing:.3em;text-transform:uppercase;color:rgba(139,151,158,.42)}
+@media (max-width:480px){
+  header{gap:10px}
+  .caller{font-size:clamp(16px,5.2vw,22px);letter-spacing:.12em}
+  #back{padding:4px 7px;font-size:8px;letter-spacing:.18em}
+}
 .close{
   margin-top:14px;width:100%;padding:11px;background:none;border:1px solid var(--hair-2);
   border-radius:999px;color:var(--grey);font:inherit;font-size:9.5px;font-weight:600;
