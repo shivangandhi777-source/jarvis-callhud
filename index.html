@@ -3,663 +3,650 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<meta name="theme-color" content="#01070b">
+<meta name="theme-color" content="#000000">
 <meta name="mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
-<title>JARVIS — Call HUD</title>
+<title>J.A.R.V.I.S.</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
 :root{
-  --bg:#01070b;
-  --ink:#8fe8ff;
-  --ink-hi:#dff7ff;
-  --dim:rgba(143,232,255,.55);
-  --faint:rgba(143,232,255,.28);
-  --line:rgba(110,230,255,.45);
-  --panel:rgba(2,18,30,.62);
-  --hot:#ffb347;
-  --pad:18px;
+  --ground:#000000;
+  --ground2:#0a0d13;
+  --acc:#00d3a9;
+  --mint:#36d399;
+  --amber:#e7c049;
+  --ink:#eef4f6;
+  --grey:#8b979e;
+  --faint:rgba(139,151,158,.55);
+  --hair:rgba(0,211,169,.22);
+  --hair-2:rgba(0,211,169,.40);
+  --pad:16px;
 }
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
 html,body{height:100%}
 body{
-  margin:0;background:var(--bg);color:var(--ink);
+  margin:0;background:var(--ground);color:var(--ink);overflow:hidden;
   font-family:"Rajdhani",system-ui,-apple-system,"Segoe UI",sans-serif;
-  overflow:hidden;user-select:none;
-  background-image:radial-gradient(circle at 50% 44%,#08324a 0%,#01070b 72%);
+  background-image:radial-gradient(120% 90% at 50% 38%,var(--ground2) 0%,#04060a 55%,#000 100%);
   background-attachment:fixed;
+  -webkit-user-select:none;user-select:none;
 }
+.mono{font-family:ui-monospace,"SF Mono",Menlo,Consolas,monospace}
+.lbl{
+  font-size:9px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--grey);white-space:nowrap;
+}
+
+/* ---------- scene behind everything (mountain looks) ---------- */
+#scene{
+  position:fixed;inset:0;z-index:0;opacity:0;transition:opacity .6s ease;
+  pointer-events:none;filter:saturate(.85) brightness(.75);
+}
+#scene svg{width:100%;height:100%;display:block}
+
 /* ---------- shell ---------- */
 #hud{
-  position:fixed;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:none;
-  padding:calc(env(safe-area-inset-top) + var(--pad)) calc(env(safe-area-inset-right) + var(--pad))
-          calc(env(safe-area-inset-bottom) + var(--pad)) calc(env(safe-area-inset-left) + var(--pad));
+  position:relative;z-index:1;height:100%;display:grid;
+  grid-template-rows:auto 1fr auto auto;
   gap:10px;
+  padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + var(--pad))
+          calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + var(--pad));
 }
-/* narrow screens: keep the header clear of the mic chip in the top right */
-@media (max-width:560px){
-  #hud{padding-top:calc(env(safe-area-inset-top) + var(--pad) + 28px)}
+
+/* ---------- status strip ---------- */
+#strip{
+  display:flex;align-items:center;gap:10px;min-height:22px;
+  border-bottom:1px solid rgba(0,211,169,.14);padding-bottom:8px;
 }
-header{text-align:center;flex:0 0 auto}
-.brand{font-size:10px;letter-spacing:.34em;color:var(--faint);text-transform:uppercase}
-.caller{
-  margin-top:6px;font-size:clamp(24px,7.4vw,34px);font-weight:600;letter-spacing:.16em;
-  color:#fff;text-shadow:0 0 18px rgba(77,221,255,.55);text-transform:uppercase;
-  line-height:1.15;word-break:break-word;
+#strip .sp{flex:1}
+#strip .dot{width:5px;height:5px;border-radius:50%;background:var(--acc);opacity:.85}
+#strip .dot.warn{background:var(--grey)}
+#strip .dot.live{background:var(--mint);box-shadow:0 0 7px rgba(54,211,153,.7)}
+
+/* ---------- stage ---------- */
+#stage{
+  display:grid;grid-template-columns:104px minmax(0,1fr) 232px;
+  align-items:center;gap:14px;min-height:0;
 }
-.meta{
-  margin-top:8px;display:flex;align-items:center;justify-content:center;gap:10px;
-  font-size:11px;letter-spacing:.22em;text-transform:uppercase;color:var(--dim);
-  font-variant-numeric:tabular-nums;
+
+/* meters, left */
+#meters{display:flex;flex-direction:column;gap:14px;justify-self:start}
+.meter{width:84px;position:relative}
+.meter svg{display:block;width:84px;height:84px;transform:rotate(-90deg)}
+.meter .track{fill:none;stroke:rgba(0,211,169,.16);stroke-width:1}
+.meter .val{fill:none;stroke:var(--mint);stroke-width:1.6;stroke-linecap:round;
+  transition:stroke-dashoffset .18s linear,stroke .3s}
+.meter .num{
+  position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:14px;color:var(--ink);
 }
-.meta .sep{width:1px;height:10px;background:var(--faint)}
-/* ---------- ring ---------- */
-main{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center;position:relative}
-#reactor{display:block;width:100%;height:100%;touch-action:none}
-/* ---------- live text ---------- */
-.live{
-  flex:0 0 auto;min-height:84px;max-height:26vh;overflow:hidden;
-  display:flex;align-items:flex-end;justify-content:center;
-}
-#lines{
-  width:100%;max-height:26vh;overflow-y:auto;scrollbar-width:none;
-  display:flex;flex-direction:column;gap:5px;
-  font-size:14px;line-height:1.45;color:var(--dim);
-  -webkit-mask-image:linear-gradient(transparent,#000 22%);
-          mask-image:linear-gradient(transparent,#000 22%);
-}
-#lines::-webkit-scrollbar{display:none}
-#lines .l{letter-spacing:.02em}
-#lines .l:last-child{color:var(--ink-hi)}
-#lines .interim{color:rgba(143,232,255,.5);font-style:italic}
-#lines .hint{color:var(--faint);font-size:12px;letter-spacing:.08em;text-align:center}
-/* ---------- footer ---------- */
-footer{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:12px}
-button{font-family:inherit;cursor:pointer}
-.end{
-  background:rgba(2,18,30,.55);color:var(--ink-hi);
-  border:1px solid var(--line);border-radius:2px;
-  padding:15px 34px;font-size:13px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;
-  box-shadow:0 0 16px rgba(80,210,255,.18),inset 0 0 14px rgba(80,210,255,.08);
-  clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px));
-  transition:background .2s,box-shadow .2s;
-}
-.end:active{background:rgba(255,90,60,.16);box-shadow:0 0 22px rgba(255,120,60,.4)}
-.fine{
-  margin:0;max-width:46ch;text-align:center;
-  font-size:11px;line-height:1.5;letter-spacing:.03em;color:rgba(143,232,255,.36);
-}
-.fine b{color:var(--dim);font-weight:600;letter-spacing:.08em}
-/* ---------- mic chip ---------- */
-.chip{
-  position:fixed;top:calc(env(safe-area-inset-top) + 14px);right:calc(env(safe-area-inset-right) + 14px);
-  display:none;align-items:center;gap:7px;
-  padding:7px 11px;border:1px solid var(--line);border-radius:2px;
-  background:var(--panel);backdrop-filter:blur(4px);
-  font-size:9.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);
-  clip-path:polygon(0 0,calc(100% - 8px) 0,100% 8px,100% 100%,8px 100%,0 calc(100% - 8px));
-}
-.chip.show{display:flex}
-.chip .dot{width:6px;height:6px;border-radius:50%;background:#4df;box-shadow:0 0 8px #4df}
-.chip[data-s="muted"]{color:var(--hot);border-color:rgba(255,179,71,.5)}
-.chip[data-s="muted"] .dot{background:var(--hot);box-shadow:0 0 8px var(--hot)}
-.chip[data-s="blocked"]{color:#ff8a6a;border-color:rgba(255,138,106,.5)}
-.chip[data-s="blocked"] .dot{background:#ff8a6a;box-shadow:0 0 8px #ff8a6a}
-/* ---------- overlays ---------- */
-.overlay{
-  position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;
-  padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px);
-  background:rgba(1,7,11,.9);backdrop-filter:blur(6px);
-}
-.overlay.show{display:flex}
-.card{
-  width:100%;max-width:420px;max-height:100%;overflow-y:auto;
-  padding:22px 20px;border:1px solid var(--line);background:var(--panel);
-  box-shadow:0 0 26px rgba(80,210,255,.16),inset 0 0 18px rgba(80,210,255,.06);
-  clip-path:polygon(0 0,calc(100% - 14px) 0,100% 14px,100% 100%,14px 100%,0 calc(100% - 14px));
-  text-align:center;
-}
-.card h1{margin:0;font-size:12px;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:var(--dim)}
-.card .big{margin:10px 0 0;font-size:34px;font-weight:600;letter-spacing:.1em;color:#fff;
-  text-shadow:0 0 16px rgba(77,221,255,.5);font-variant-numeric:tabular-nums}
-.card label{display:block;margin:18px 0 6px;font-size:10px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);text-align:left}
-.card input{
-  width:100%;padding:12px 12px;background:rgba(1,12,20,.8);color:var(--ink-hi);
-  border:1px solid var(--line);border-radius:2px;font:inherit;font-size:16px;letter-spacing:.06em;
-}
-.card input:focus{outline:none;border-color:rgba(110,230,255,.85);box-shadow:0 0 14px rgba(80,210,255,.25)}
-.card .go{
-  margin-top:16px;width:100%;padding:14px;background:rgba(80,210,255,.1);color:#fff;
-  border:1px solid var(--line);border-radius:2px;font-size:12px;font-weight:600;
-  letter-spacing:.26em;text-transform:uppercase;
-}
-.card .go:active{background:rgba(80,210,255,.22)}
-.card .note{margin:14px 0 0;font-size:11px;line-height:1.55;color:var(--faint);text-align:left}
-.card .note b{color:var(--dim)}
-.transcript{
-  margin:16px 0 0;padding:12px;max-height:34vh;overflow-y:auto;text-align:left;
-  border-top:1px solid var(--faint);border-bottom:1px solid var(--faint);
-  font-size:13px;line-height:1.6;color:var(--dim);
-}
-.transcript p{margin:0 0 8px}
-.transcript p:last-child{margin:0}
-.transcript .empty{color:var(--faint);font-style:italic}
-.row{display:flex;gap:10px;margin-top:16px}
-.row button{
-  flex:1;padding:13px 10px;background:rgba(80,210,255,.08);color:var(--ink-hi);
-  border:1px solid var(--line);border-radius:2px;font-size:11px;font-weight:600;
-  letter-spacing:.2em;text-transform:uppercase;
-}
-.row button:active{background:rgba(80,210,255,.2)}
-.row button.ghost{background:none;color:var(--dim)}
-.err{margin:12px 0 0;font-size:12px;line-height:1.5;color:#ff9a7a;text-align:left}
-/* ---------- splash ---------- */
-#splash{
-  position:fixed;inset:0;z-index:9;display:flex;flex-direction:column;align-items:center;justify-content:center;
-  background:#01070b radial-gradient(circle at 50% 45%,#08324a,#01070b 70%);text-align:center;
-  transition:opacity .8s;
-}
-#splash.out{opacity:0;pointer-events:none}
-#splash .ring{
-  width:min(46vw,180px);aspect-ratio:1;border-radius:50%;border:3px solid #4df;
-  box-shadow:0 0 40px #4df,inset 0 0 30px rgba(80,220,255,.5);position:relative;
-  animation:pulse2 1.6s ease-in-out infinite;
-}
-#splash .ring::after{content:"";position:absolute;inset:-16px;border-radius:50%;border:2px dashed rgba(110,230,255,.6);animation:spin 8s linear infinite}
-#splash .ring::before{content:"";position:absolute;inset:34%;border-radius:50%;background:#bff6ff;box-shadow:0 0 30px 8px #4df}
-#splash .a{margin-top:34px;font-size:11px;letter-spacing:.34em;color:var(--dim);text-transform:uppercase;opacity:0;animation:fin 1s .3s forwards}
-#splash .b{margin-top:10px;font-size:20px;letter-spacing:.2em;color:#fff;text-shadow:0 0 14px #4df;text-transform:uppercase;opacity:0;animation:fin 1s .9s forwards;padding:0 16px}
-@keyframes pulse2{50%{box-shadow:0 0 70px #4df,inset 0 0 44px rgba(80,220,255,.7);transform:scale(1.03)}}
+.meter .cap{display:block;text-align:center;margin-top:4px;font-size:8px;letter-spacing:.26em;
+  text-transform:uppercase;color:var(--faint)}
+
+/* centre unit */
+#core{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:12px}
+#unit{width:min(100%,clamp(180px,34vh,320px));aspect-ratio:1;position:relative}
+#unit svg{width:100%;height:100%;display:block;overflow:visible}
+#unit .tick{stroke:var(--acc);stroke-width:.9;opacity:.22}
+#unit .tick.major{opacity:.45}
+#unit .trackc{fill:none;stroke:var(--acc);stroke-width:.8}
+#unit .arc{fill:none;stroke:var(--mint);stroke-width:2.4;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(54,211,153,.55))}
+#unit .arc2{stroke:var(--acc);stroke-width:1.8;opacity:.85;filter:drop-shadow(0 0 5px rgba(0,211,169,.4))}
+#unit #rotA{animation:spin 96s linear infinite;transform-origin:200px 200px}
+#unit #rotB{animation:spinR 132s linear infinite;transform-origin:200px 200px}
+#unit #coreGlow{animation:breathe 5.5s ease-in-out infinite;transform-origin:200px 200px}
+#unit #dotGlow{animation:breathe2 5.5s ease-in-out infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
-@keyframes fin{to{opacity:1}}
+@keyframes spinR{to{transform:rotate(-360deg)}}
+@keyframes breathe{50%{opacity:.55;transform:scale(.96)}}
+@keyframes breathe2{50%{opacity:.65}}
+
+/* listening pill + waveform */
+#pillRow{display:flex;flex-direction:column;align-items:center;gap:8px;width:100%}
+#pill{
+  display:inline-flex;align-items:center;gap:8px;
+  padding:7px 16px;border:1px solid var(--hair-2);border-radius:999px;
+  background:transparent;color:var(--ink);cursor:pointer;
+  font:inherit;font-size:9.5px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;
+  transition:border-color .3s,color .3s;
+}
+#pill .pdot{width:5px;height:5px;border-radius:50%;background:currentColor;opacity:.8}
+#pill[data-s="tap"]{color:var(--amber);border-color:rgba(231,192,73,.5)}
+#pill[data-s="live"]{color:var(--mint);border-color:rgba(54,211,153,.5)}
+#pill[data-s="blocked"]{color:var(--grey);border-color:rgba(139,151,158,.4)}
+#wave{width:min(100%,320px);height:34px;display:block}
+
+/* telemetry, right */
+#tele{justify-self:end;width:100%;max-width:232px;display:flex;flex-direction:column;gap:0}
+.trow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
+  padding:3.5px 0;border-bottom:1px solid rgba(0,211,169,.08)}
+.trow span{font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+.trow b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10px;font-weight:400;
+  color:var(--ink);letter-spacing:.02em;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.trow b.dim{color:var(--grey)}
+
+/* modules */
+#modules{display:flex;justify-content:center;gap:clamp(10px,4vw,26px);
+  padding-top:6px;border-top:1px solid rgba(0,211,169,.14)}
+.mod{
+  display:flex;flex-direction:column;align-items:center;gap:5px;
+  background:none;border:0;padding:0;cursor:pointer;color:var(--acc);
+}
+.mod .ring{
+  width:40px;height:40px;border-radius:50%;border:1px solid var(--hair);
+  display:flex;align-items:center;justify-content:center;
+  transition:border-color .25s,box-shadow .25s,color .25s;
+}
+.mod svg{width:17px;height:17px;stroke:currentColor;fill:none;stroke-width:1.4;
+  stroke-linecap:round;stroke-linejoin:round}
+.mod .cap{font-size:7.5px;letter-spacing:.2em;text-transform:uppercase;color:var(--faint)}
+.mod:active .ring,.mod.on .ring{border-color:var(--mint);color:var(--mint);box-shadow:0 0 12px rgba(54,211,153,.25)}
+.mod:active .cap,.mod.on .cap{color:var(--mint)}
+
+#build{
+  text-align:center;font-size:8px;letter-spacing:.3em;text-transform:uppercase;
+  color:rgba(139,151,158,.42);padding-top:2px;
+}
+
+/* ---------- overlays ---------- */
+.sheet{
+  position:fixed;inset:0;z-index:5;display:none;align-items:center;justify-content:center;
+  padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+  background:rgba(0,0,0,.86);backdrop-filter:blur(5px);
+}
+.sheet.show{display:flex}
+.panel{
+  width:100%;max-width:430px;max-height:100%;overflow-y:auto;
+  border:1px solid var(--hair-2);background:rgba(6,9,13,.72);
+  padding:18px 16px;
+}
+.panel h2{margin:0 0 4px;font-size:10px;font-weight:600;letter-spacing:.28em;text-transform:uppercase;color:var(--grey)}
+.panel .hint{margin:0 0 12px;font-size:11px;line-height:1.5;color:var(--faint)}
+.look{
+  display:flex;align-items:center;gap:11px;width:100%;text-align:left;
+  background:none;border:0;border-bottom:1px solid rgba(0,211,169,.1);
+  padding:9px 2px;cursor:pointer;color:var(--ink);font:inherit;
+}
+.look .thumb{width:52px;height:22px;flex:0 0 auto;overflow:hidden;border:1px solid rgba(0,211,169,.18)}
+.look .thumb svg{width:100%;height:100%;display:block}
+.look .nm{flex:1;font-size:12.5px;letter-spacing:.12em;text-transform:uppercase}
+.look .sw{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
+.look[aria-current="true"] .nm{color:var(--mint)}
+.look .now{font-size:8px;letter-spacing:.2em;color:var(--mint);text-transform:uppercase}
+.close{
+  margin-top:14px;width:100%;padding:11px;background:none;border:1px solid var(--hair-2);
+  color:var(--grey);font:inherit;font-size:10px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;cursor:pointer;
+}
+.info p{margin:0 0 10px;font-size:11.5px;line-height:1.6;color:var(--grey)}
+.info b{color:var(--ink);font-weight:600}
+.info .buildline{margin-top:14px;font-size:9px;letter-spacing:.28em;text-transform:uppercase;color:rgba(139,151,158,.55)}
+.info a{color:var(--mint);text-decoration:none;border-bottom:1px solid rgba(54,211,153,.35)}
+
+/* ---------- phone / narrow ---------- */
+@media (max-width:860px){
+  #stage{
+    grid-template-columns:56px minmax(0,1fr);
+    grid-template-areas:"meters core" "tele tele";
+    align-items:center;gap:10px 12px;
+  }
+  #meters{grid-area:meters;gap:10px}
+  .meter{width:50px}
+  .meter svg{width:50px;height:50px}
+  .meter .num{font-size:10px}
+  .meter .cap{font-size:6.5px;letter-spacing:.18em}
+  #core{grid-area:core}
+  #tele{
+    grid-area:tele;justify-self:stretch;max-width:none;
+    display:grid;grid-template-columns:1fr 1fr;column-gap:14px;row-gap:0;
+  }
+  .trow{padding:2.5px 0}
+  .trow span{font-size:7.5px;letter-spacing:.16em}
+  .trow b{font-size:9px}
+  #unit{width:min(100%,clamp(160px,40vw,260px))}
+}
+@media (max-width:520px){
+  #tele .trow.opt{display:none}
+  .mod .ring{width:36px;height:36px}
+  .mod svg{width:15px;height:15px}
+  .mod .cap{font-size:6.5px;letter-spacing:.14em}
+}
+@media (max-height:660px){
+  #unit{width:min(100%,clamp(140px,30vh,220px))}
+  #wave{height:24px}
+}
 @media (prefers-reduced-motion:reduce){
-  #splash .ring,#splash .ring::after{animation:none}
+  #unit #rotA,#unit #rotB,#unit #coreGlow,#unit #dotGlow{animation:none}
 }
 </style>
 </head>
 <body>
 
-<div id="splash">
-  <div class="ring"></div>
-  <div class="a">STARK INDUSTRIES</div>
-  <div class="b">Build by Shivan Gandhi</div>
-</div>
+<div id="scene"></div>
 
 <div id="hud">
-  <header>
-    <div class="brand">STARK INDUSTRIES</div>
-    <div class="caller" id="caller">Unknown caller</div>
-    <div class="meta">
-      <span id="dur">00:00</span>
-      <span class="sep"></span>
-      <span id="status">Ready</span>
-    </div>
+  <header id="strip">
+    <span class="lbl" style="color:var(--ink);letter-spacing:.3em">J.A.R.V.I.S.</span>
+    <span class="dot" id="linkDot"></span>
+    <span class="lbl" id="linkLbl">LINK</span>
+    <span class="sp"></span>
+    <span class="dot" id="micDot"></span>
+    <span class="lbl" id="micLbl">MIC OFF</span>
+    <span class="sp"></span>
+    <span class="lbl mono" id="clock" style="color:var(--ink);letter-spacing:.1em">--:--:--</span>
+    <span class="lbl" id="dateLbl">—</span>
   </header>
 
-  <main><canvas id="reactor" aria-label="Voice ring"></canvas></main>
+  <main id="stage">
+    <aside id="meters">
+      <div class="meter">
+        <svg viewBox="0 0 84 84" aria-hidden="true">
+          <circle class="track" cx="42" cy="42" r="37"></circle>
+          <circle class="val" id="micArc" cx="42" cy="42" r="37" stroke-dasharray="232.5" stroke-dashoffset="232.5"></circle>
+        </svg>
+        <div class="num" id="micNum">0</div>
+        <span class="cap">MIC</span>
+      </div>
+      <div class="meter">
+        <svg viewBox="0 0 84 84" aria-hidden="true">
+          <circle class="track" cx="42" cy="42" r="37"></circle>
+          <circle class="val" id="batArc" cx="42" cy="42" r="37" stroke-dasharray="232.5" stroke-dashoffset="232.5"></circle>
+        </svg>
+        <div class="num" id="batNum">—</div>
+        <span class="cap">BAT</span>
+      </div>
+    </aside>
 
-  <section class="live"><div id="lines"></div></section>
+    <div id="core">
+      <div id="unit">
+        <svg viewBox="0 0 400 400" aria-hidden="true">
+          <defs>
+            <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
+              <stop offset="0%" stop-color="#36d399" stop-opacity=".55"/>
+              <stop offset="45%" stop-color="#00d3a9" stop-opacity=".18"/>
+              <stop offset="100%" stop-color="#00d3a9" stop-opacity="0"/>
+            </radialGradient>
+          </defs>
+          <g id="ticks"></g>
+          <g id="tracks"></g>
+          <g id="coreGlow"><circle cx="200" cy="200" r="78" fill="url(#coreGrad)"></circle></g>
+          <g id="rotA"><path class="arc" d="M 200 62 A 138 138 0 0 1 296 104"></path></g>
+          <g id="rotB"><path class="arc2" d="M 200 338 A 138 138 0 0 1 104 296"></path></g>
+          <circle id="dotGlow" cx="200" cy="200" r="6" fill="#eafff8" opacity=".9"></circle>
+          <circle cx="200" cy="200" r="3" fill="#36d399"></circle>
+        </svg>
+      </div>
 
-  <footer>
-    <button class="end" id="endBtn" type="button">End call</button>
-    <p class="fine">
-      <b>DRAWS INSIDE JARVIS.</b> This page cannot sit over a WhatsApp call, and Android does not let
-      a web page record the other person, so the live text is your side only.
-      Nothing is stored or uploaded by this page. Live text runs on the browser's own speech engine,
-      which may process your voice online.
-    </p>
-  </footer>
-</div>
-
-<div class="chip" id="chip"><span class="dot"></span><span id="chipText">Mic on</span></div>
-
-<!-- pre-call -->
-<div class="overlay" id="pre">
-  <div class="card">
-    <h1>Call HUD</h1>
-    <p class="big" style="font-size:22px;letter-spacing:.18em">READY</p>
-    <label for="who">Who is on the call</label>
-    <input id="who" type="text" placeholder="Type a name" autocomplete="off" autocapitalize="words" enterkeyhint="go">
-    <button class="go" id="startBtn" type="button">Start</button>
-    <p class="err" id="preErr" hidden></p>
-    <p class="note">
-      <b>What this is.</b> A call screen for JARVIS. The ring follows your real voice from the
-      microphone, your own words appear as live text, and the call ends on a card with the duration
-      and the transcript. It draws inside JARVIS only, not over WhatsApp or your phone dialler.
-      <br><br>
-      <b>Mic.</b> Chrome asks for the microphone once. The chip at the top right stays visible while
-      the mic is on.
-    </p>
-  </div>
-</div>
-
-<!-- end of call -->
-<div class="overlay" id="post">
-  <div class="card">
-    <h1>Call ended</h1>
-    <p class="big" id="postDur">00:00</p>
-    <div class="transcript" id="postText"></div>
-    <div class="row">
-      <button class="ghost" id="copyBtn" type="button">Copy</button>
-      <button id="againBtn" type="button">New call</button>
+      <div id="pillRow">
+        <button id="pill" type="button" data-s="tap"><span class="pdot"></span><span id="pillText">Tap to listen</span></button>
+        <canvas id="wave"></canvas>
+      </div>
     </div>
+
+    <aside id="tele">
+      <div class="trow"><span>Zone</span><b id="tZone">—</b></div>
+      <div class="trow"><span>Link</span><b id="tNet">—</b></div>
+      <div class="trow"><span>Battery</span><b id="tBat">—</b></div>
+      <div class="trow"><span>Cores</span><b id="tCores">—</b></div>
+      <div class="trow opt"><span>Memory</span><b id="tMem">—</b></div>
+      <div class="trow opt"><span>Viewport</span><b id="tView">—</b></div>
+      <div class="trow opt"><span>Voice</span><b id="tVoice">—</b></div>
+      <div class="trow opt"><span>Session</span><b id="tUp">—</b></div>
+      <div class="trow"><span>Look</span><b id="tLook">HUD</b></div>
+    </aside>
+  </main>
+
+  <nav id="modules">
+    <button class="mod" id="modHome" type="button" aria-label="Home">
+      <span class="ring"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5h-5v5H4z"/></svg></span>
+      <span class="cap">Home</span>
+    </button>
+    <button class="mod" id="modCall" type="button" aria-label="Call screen">
+      <span class="ring"><svg viewBox="0 0 24 24"><path d="M6.5 4.5c1 0 1.7 1.4 2.1 2.6.3.9-.5 1.5-1 2.1-.4.5-.4.9 0 1.5.9 1.5 2.2 2.8 3.7 3.7.6.4 1 .4 1.5 0 .6-.5 1.2-1.3 2.1-1 .9.3 2.3 1.1 2.3 2.1 0 1.4-1.4 2.5-2.8 2.5-4.9 0-9.7-4.8-9.7-9.7 0-1.4 1-2.3 1.8-2.8z"/></svg></span>
+      <span class="cap">Call</span>
+    </button>
+    <button class="mod" id="modVoice" type="button" aria-label="Voice">
+      <span class="ring"><svg viewBox="0 0 24 24"><rect x="9" y="3.5" width="6" height="10.5" rx="3"/><path d="M5.5 11.5a6.5 6.5 0 0 0 13 0M12 18v3"/></svg></span>
+      <span class="cap">Voice</span>
+    </button>
+    <button class="mod" id="modLooks" type="button" aria-label="Looks">
+      <span class="ring"><svg viewBox="0 0 24 24"><path d="M12 3.5 13.9 9l5.6.3-4.4 3.5 1.6 5.4-4.7-3.1-4.7 3.1 1.6-5.4L4.5 9.3 10.1 9z"/></svg></span>
+      <span class="cap">Looks</span>
+    </button>
+    <button class="mod" id="modFull" type="button" aria-label="Full screen">
+      <span class="ring"><svg viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></span>
+      <span class="cap">Full</span>
+    </button>
+    <button class="mod" id="modInfo" type="button" aria-label="About">
+      <span class="ring"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.2"/><path d="M12 11v6M12 7.8v.6"/></svg></span>
+      <span class="cap">Info</span>
+    </button>
+  </nav>
+
+  <div id="build">Build by Shivan Gandhi</div>
+</div>
+
+<div class="sheet" id="looksSheet">
+  <div class="panel">
+    <h2>Look</h2>
+    <p class="hint">The HUD look is the default. The mountain looks are the same set the app already has.</p>
+    <div id="lookList"></div>
+    <button class="close" type="button" data-close>Close</button>
   </div>
+</div>
+
+<div class="sheet" id="infoSheet">
+  <div class="panel info">
+    <h2>J.A.R.V.I.S.</h2>
+    <p><b>This page</b> is the home HUD. The centre unit, the meters, the telemetry and the waveform all read the real device: the clock, the network, the battery, the cores, the microphone level. Nothing on this screen is a made-up number.</p>
+    <p><b>The call screen</b> is one tap away under Call. It draws inside JARVIS, not over a WhatsApp call, and Android does not let a web page record the other person, so the live text there is your side only.</p>
+    <p><b>Nothing is stored or uploaded.</b> The mic is only opened when you tap to listen, and it closes when you tap again. The one outside request is the Rajdhani font.</p>
+    <p><b>Build by Shivan Gandhi</b></p>
+    <div class="buildline">Look: <span id="infoLook">HUD</span></div>
+  </div>
+  <button class="close" type="button" data-close style="position:fixed;left:16px;right:16px;bottom:calc(env(safe-area-inset-bottom) + 16px);width:auto;max-width:430px;margin:0 auto">Close</button>
 </div>
 
 <script>
+var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#f6d9d4\"/><stop offset=\".6\" stop-color=\"#e9e0f2\"/><stop offset=\"1\" stop-color=\"#f7f4fa\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/><circle cx=\"880\" cy=\"64\" r=\"26\" fill=\"#fbeadf\" opacity=\".9\"/><path d=\"M0 120 L150 78 L260 112 L420 66 L560 108 L720 74 L900 114 L1040 86 L1180 118 V210 H0Z\" fill=\"#b9b7d3\"/><path d=\"M0 140 L200 108 L380 134 L600 100 L820 134 L1000 112 L1180 136 V210 H0Z\" fill=\"#9f9cc4\"/><path d=\"M0 160 Q300 146 600 160 T1180 154 V210 H0Z\" fill=\"#c4b4dc\"/><g stroke=\"#8a72b8\" stroke-width=\"5\" opacity=\".75\" fill=\"none\"><path d=\"M-40 210 L300 160\"/><path d=\"M0 210 L420 160\"/><path d=\"M80 210 L520 160\"/><path d=\"M200 210 L640 160\"/><path d=\"M360 210 L760 160\"/><path d=\"M520 210 L880 160\"/><path d=\"M700 210 L1000 160\"/><path d=\"M880 210 L1130 160\"/></g><path d=\"M0 190 Q300 176 640 192 T1180 186 V210 H0Z\" fill=\"#8c78bb\" opacity=\".9\"/></svg>"},
+"milford-mist":{"n": "Milford Mist", "acc": "#3f7d7d", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#dfeaea\"/><stop offset=\"1\" stop-color=\"#f1f6f5\"/></linearGradient><linearGradient id=\"w\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#9fc2c2\"/><stop offset=\"1\" stop-color=\"#6c9ea3\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/><path d=\"M0 170 L0 60 L90 20 L170 90 L240 40 L320 170Z\" fill=\"#6f9b88\"/><path d=\"M1180 170 L1180 50 L1080 10 L990 80 L900 30 L820 170Z\" fill=\"#5f8c7c\"/><path d=\"M280 170 L430 70 L520 120 L620 50 L760 170Z\" fill=\"#a7bdb9\" opacity=\".85\"/><path d=\"M0 140 Q300 110 600 140 T1180 128 V160 H0Z\" fill=\"#ffffff\" opacity=\".55\"/><rect y=\"150\" width=\"1180\" height=\"60\" fill=\"url(#w)\"/><path d=\"M0 172 Q300 164 600 172 T1180 168\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".5\" fill=\"none\"/><path d=\"M0 188 Q300 182 600 190 T1180 186\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".35\" fill=\"none\"/><path d=\"M240 40 L255 86\" stroke=\"#fff\" stroke-width=\"3\" opacity=\".7\"/><path d=\"M900 30 L896 100\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".6\"/></svg>"},
+"iceland-waterfall":{"n": "Iceland Waterfall", "acc": "#5c7f5b", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#d8e0e4\"/><stop offset=\"1\" stop-color=\"#eef2ef\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/><ellipse cx=\"260\" cy=\"44\" rx=\"130\" ry=\"14\" fill=\"#fff\" opacity=\".8\"/><ellipse cx=\"860\" cy=\"30\" rx=\"100\" ry=\"11\" fill=\"#fff\" opacity=\".7\"/><path d=\"M0 130 L120 70 L240 100 L380 50 L520 100 L640 82 L780 118 L1180 100 V210 H0Z\" fill=\"#8a9a9a\"/><path d=\"M0 150 L200 112 L420 140 L700 104 L940 138 L1180 120 V210 H0Z\" fill=\"#6f8070\"/><path d=\"M640 112 H730 V176 H640Z\" fill=\"#2f3a3a\"/><path d=\"M684 112 C686 130 682 150 686 176\" stroke=\"#fff\" stroke-width=\"5\" fill=\"none\" opacity=\".9\"/><ellipse cx=\"686\" cy=\"178\" rx=\"26\" ry=\"5\" fill=\"#fff\" opacity=\".6\"/><path d=\"M0 172 Q250 150 520 176 T1180 160 V210 H0Z\" fill=\"#7da07a\"/><path d=\"M0 194 Q300 176 640 196 T1180 188 V210 H0Z\" fill=\"#5f8660\"/><g fill=\"#3d5f44\" opacity=\".8\"><circle cx=\"120\" cy=\"198\" r=\"9\"/><circle cx=\"150\" cy=\"202\" r=\"7\"/><circle cx=\"980\" cy=\"198\" r=\"8\"/><circle cx=\"1010\" cy=\"203\" r=\"6\"/></g></svg>"},
+"kyoto-spring":{"n": "Kyoto Spring", "acc": "#a65564", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#f6e3e0\"/><stop offset=\"1\" stop-color=\"#fbf5f3\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/><circle cx=\"260\" cy=\"70\" r=\"30\" fill=\"#fff\" opacity=\".85\"/><path d=\"M0 130 Q200 70 420 120 T820 100 T1180 124 V210 H0Z\" fill=\"#c9cfd6\"/><path d=\"M0 156 Q260 108 540 150 T1180 140 V210 H0Z\" fill=\"#a9b7a8\"/><path d=\"M0 184 Q300 160 640 184 T1180 176 V210 H0Z\" fill=\"#8ba58a\"/><g transform=\"translate(860 70)\" fill=\"#7b5a4c\"><rect x=\"14\" y=\"40\" width=\"22\" height=\"64\"/><path d=\"M-6 44 H56 L40 32 H10Z\"/><path d=\"M2 28 H48 L36 18 H14Z\"/><path d=\"M10 14 H40 L25 0Z\"/></g><path d=\"M1180 120 Q1100 110 1040 150\" stroke=\"#6e5446\" stroke-width=\"5\" fill=\"none\"/><g fill=\"#f2b8c2\"><circle cx=\"1170\" cy=\"122\" r=\"9\"/><circle cx=\"1130\" cy=\"114\" r=\"8\"/><circle cx=\"1090\" cy=\"120\" r=\"9\"/><circle cx=\"1060\" cy=\"138\" r=\"8\"/><circle cx=\"1120\" cy=\"104\" r=\"6\"/><circle cx=\"1076\" cy=\"108\" r=\"6\"/></g><g fill=\"#f7d3d8\" opacity=\".9\"><circle cx=\"700\" cy=\"150\" r=\"3\"/><circle cx=\"520\" cy=\"176\" r=\"3\"/><circle cx=\"380\" cy=\"160\" r=\"3\"/><circle cx=\"940\" cy=\"170\" r=\"3\"/></g></svg>"},
+"swiss-alpenglow":{"n": "Swiss Alpenglow", "acc": "#e0a3a8", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#2b3350\"/><stop offset=\".65\" stop-color=\"#6b5a7a\"/><stop offset=\"1\" stop-color=\"#d79a9a\"/></linearGradient><linearGradient id=\"l\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#bb8a95\"/><stop offset=\"1\" stop-color=\"#343d5a\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/><g fill=\"#fff\" opacity=\".8\"><circle cx=\"120\" cy=\"30\" r=\"1.5\"/><circle cx=\"360\" cy=\"18\" r=\"1.5\"/><circle cx=\"640\" cy=\"34\" r=\"1.5\"/><circle cx=\"940\" cy=\"22\" r=\"1.5\"/></g><path d=\"M200 140 L470 40 L540 90 L620 50 L860 140Z\" fill=\"#59577a\"/><path d=\"M420 140 L720 20 L780 70 L840 50 L1100 140Z\" fill=\"#6c6490\"/><path d=\"M720 20 L690 66 L714 60 L730 80 L752 56 L780 70Z\" fill=\"#f5cdd0\"/><path d=\"M470 40 L446 76 L470 68 L490 86 L510 66 L540 90Z\" fill=\"#f5cdd0\" opacity=\".9\"/><path d=\"M0 140 H1180 V210 H0Z\" fill=\"url(#l)\"/><path d=\"M0 144 Q300 136 600 144 T1180 140\" stroke=\"#f0c4c4\" stroke-width=\"2\" opacity=\".5\" fill=\"none\"/><path d=\"M0 120 Q200 100 420 124 T900 124 T1180 112 V142 H0Z\" fill=\"#2d3550\"/><g fill=\"#232b44\"><path d=\"M60 142 l14 -40 l14 40z\"/><path d=\"M96 144 l11 -32 l11 32z\"/><path d=\"M1060 142 l14 -40 l14 40z\"/></g><rect x=\"300\" y=\"120\" width=\"12\" height=\"10\" fill=\"#f6d28a\"/></svg>"},
+"tongariro-sunrise":{"n": "Tongariro Sunrise", "acc": "#a25d3a", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#f8dfc0\"/><stop offset=\"1\" stop-color=\"#f3b99a\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/><circle cx=\"870\" cy=\"66\" r=\"30\" fill=\"#feeed1\"/>\n<path d=\"M180 170 L430 40 L520 96 L640 60 L860 170Z\" fill=\"#b88a86\"/><path d=\"M520 170 L760 55 L840 96 L900 74 L1080 170Z\" fill=\"#a47b7e\"/>\n<path d=\"M430 40 L402 76 L424 68 L438 88 L456 64 L472 74Z\" fill=\"#f7ece0\"/><path d=\"M760 55 L736 84 L756 78 L768 94 L784 72 L798 80Z\" fill=\"#f7ece0\"/>\n<path d=\"M0 128 Q300 108 600 128 T1180 120 V150 H0Z\" fill=\"#a99ba1\" opacity=\".55\"/>\n<path d=\"M0 160 Q250 140 520 162 T1180 152 V210 H0Z\" fill=\"#6f7a76\"/>\n<path d=\"M0 186 Q300 168 640 188 T1180 180 V210 H0Z\" fill=\"#58705f\"/></svg>"},
+"iceland-aurora":{"n": "Iceland Aurora", "acc": "#58a583", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#0b1826\"/><stop offset=\"1\" stop-color=\"#12293a\"/></linearGradient><linearGradient id=\"g\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"#57a583\" stop-opacity=\"0\"/><stop offset=\".5\" stop-color=\"#57a583\" stop-opacity=\".5\"/><stop offset=\"1\" stop-color=\"#57a583\" stop-opacity=\"0\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/>\n<g fill=\"#e8f2f1\" opacity=\".8\"><circle cx=\"140\" cy=\"26\" r=\"1.5\"/><circle cx=\"330\" cy=\"18\" r=\"1.3\"/><circle cx=\"560\" cy=\"30\" r=\"1.5\"/><circle cx=\"760\" cy=\"22\" r=\"1.2\"/><circle cx=\"950\" cy=\"16\" r=\"1.5\"/><circle cx=\"1090\" cy=\"32\" r=\"1.3\"/></g>\n<path d=\"M60 70 Q380 20 700 64 T1160 44 L1160 66 Q860 104 600 92 T60 96Z\" fill=\"url(#g)\"/>\n<path d=\"M0 92 Q300 60 620 88 T1180 76 L1180 90 Q880 118 580 108 T0 112Z\" fill=\"#2e4764\" opacity=\".6\"/>\n<path d=\"M120 170 L300 80 L380 130 L520 70 L700 170Z\" fill=\"#1c3a47\"/><path d=\"M640 170 L840 70 L960 130 L1080 90 L1180 150 V170Z\" fill=\"#183240\"/>\n<path d=\"M300 80 L276 104 L296 98 L308 112 L324 94 L338 102Z\" fill=\"#c9dde6\"/><path d=\"M840 70 L816 98 L836 92 L848 106 L864 88 L878 96Z\" fill=\"#c9dde6\"/>\n<path d=\"M0 182 Q300 168 640 184 T1180 176 V210 H0Z\" fill=\"#0b1d25\"/></svg>"},
+"shirakawa-snow":{"n": "Shirakawa Snow", "acc": "#577587", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#eef3f6\"/><stop offset=\"1\" stop-color=\"#dde6ec\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/>\n<path d=\"M60 160 L280 50 L400 110 L520 44 L720 160Z\" fill=\"#b9c7d2\"/><path d=\"M520 160 L760 40 L900 108 L1040 60 L1180 140 V160Z\" fill=\"#aebfcb\"/>\n<path d=\"M280 50 L252 84 L276 76 L290 96 L308 72 L326 82Z\" fill=\"#ffffff\"/><path d=\"M760 40 L728 80 L754 72 L768 94 L788 66 L806 78Z\" fill=\"#ffffff\"/>\n<path d=\"M0 156 Q300 140 600 156 T1180 148 V210 H0Z\" fill=\"#d4dde3\"/>\n<g><path d=\"M120 168 L148 146 L176 168Z\" fill=\"#ffffff\"/><rect x=\"128\" y=\"168\" width=\"40\" height=\"26\" fill=\"#6b5b4e\"/><rect x=\"142\" y=\"176\" width=\"10\" height=\"10\" fill=\"#e0a84f\"/></g>\n<g><path d=\"M300 176 L324 158 L348 176Z\" fill=\"#ffffff\"/><rect x=\"307\" y=\"176\" width=\"34\" height=\"22\" fill=\"#6b5b4e\"/><rect x=\"319\" y=\"183\" width=\"9\" height=\"9\" fill=\"#e0a84f\"/></g>\n<g><path d=\"M960 170 L986 150 L1012 170Z\" fill=\"#ffffff\"/><rect x=\"968\" y=\"170\" width=\"36\" height=\"24\" fill=\"#6b5b4e\"/><rect x=\"981\" y=\"178\" width=\"9\" height=\"9\" fill=\"#e0a84f\"/></g>\n<g fill=\"#ffffff\" opacity=\".9\"><circle cx=\"200\" cy=\"60\" r=\"2.4\"/><circle cx=\"420\" cy=\"36\" r=\"2\"/><circle cx=\"640\" cy=\"70\" r=\"2.4\"/><circle cx=\"860\" cy=\"30\" r=\"2\"/><circle cx=\"1060\" cy=\"64\" r=\"2.4\"/><circle cx=\"90\" cy=\"100\" r=\"2\"/><circle cx=\"540\" cy=\"120\" r=\"2\"/><circle cx=\"900\" cy=\"110\" r=\"2\"/><circle cx=\"1120\" cy=\"120\" r=\"2\"/></g></svg>"},
+"matterhorn-lake":{"n": "Matterhorn Lake", "acc": "#457964", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#d3e8f1\"/><stop offset=\"1\" stop-color=\"#eaf4f7\"/></linearGradient><linearGradient id=\"w\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#6d93a1\"/><stop offset=\"1\" stop-color=\"#527e8d\"/></linearGradient></defs><rect width=\"1180\" height=\"210\" fill=\"url(#a)\"/>\n<path d=\"M0 130 L150 70 L260 104 L400 64 L560 130Z\" fill=\"#9fb0a8\"/><path d=\"M700 130 L880 66 L1000 104 L1180 84 V130Z\" fill=\"#9fb0a8\"/>\n<path d=\"M430 130 L590 18 L650 66 L700 44 L830 130Z\" fill=\"#8a96a3\"/>\n<path d=\"M590 18 L562 64 L584 56 L598 78 L616 52 L634 62Z\" fill=\"#ffffff\"/><path d=\"M650 66 L634 88 L648 84 L658 96 L670 80Z\" fill=\"#f4f8f9\"/>\n<rect y=\"130\" width=\"1180\" height=\"80\" fill=\"url(#w)\"/>\n<path d=\"M470 138 L590 200 L710 138Z\" fill=\"#8a96a3\" opacity=\".35\"/>\n<path d=\"M0 142 Q300 134 600 142 T1180 138\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".45\" fill=\"none\"/>\n<path d=\"M0 176 Q300 168 640 178 T1180 170\" stroke=\"#fff\" stroke-width=\"2\" opacity=\".3\" fill=\"none\"/></svg>"},
+"iceland-dusk":{"n": "Iceland Dusk", "acc": "#8fc2b0", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#1b2735\"/><stop offset=\"1\" stop-color=\"#3b4a5c\"/></linearGradient><linearGradient id=\"a\" x1=\"0\" y1=\"0\" x2=\"1\" y2=\"0\"><stop offset=\"0\" stop-color=\"#8fd3b6\" stop-opacity=\"0\"/><stop offset=\".5\" stop-color=\"#8fd3b6\" stop-opacity=\".45\"/><stop offset=\"1\" stop-color=\"#8fd3b6\" stop-opacity=\"0\"/></linearGradient></defs>\n<rect width=\"1180\" height=\"210\" fill=\"url(#s)\"/><path d=\"M100 80 Q400 20 700 70 T1150 40 L1150 62 Q850 100 600 92 T100 100Z\" fill=\"url(#a)\"/>\n<g fill=\"#e8eef2\" opacity=\".8\"><circle cx=\"150\" cy=\"30\" r=\"1.6\"/><circle cx=\"330\" cy=\"22\" r=\"1.4\"/><circle cx=\"560\" cy=\"34\" r=\"1.6\"/><circle cx=\"900\" cy=\"20\" r=\"1.4\"/><circle cx=\"1090\" cy=\"36\" r=\"1.6\"/><circle cx=\"760\" cy=\"28\" r=\"1.2\"/></g>\n<path d=\"M0 170 L150 110 L230 150 L360 90 L470 150 L600 120 L720 165 L860 100 L990 150 L1180 115 V210 H0Z\" fill=\"#4c5d70\"/>\n<path d=\"M360 90 L306 115 L335 108 L360 122 L385 108 L406 115Z\" fill=\"#e8eef2\"/><path d=\"M860 100 L806 125 L835 118 L860 132 L885 118 L925 125Z\" fill=\"#e8eef2\"/>\n<path d=\"M0 195 Q300 172 640 192 T1180 182 V210 H0Z\" fill=\"#2c3846\"/><path d=\"M0 206 Q400 192 800 204 T1180 200 V210 H0Z\" fill=\"#8ea3a0\" opacity=\".6\"/></svg>"},
+"swiss-meadow":{"n": "Swiss Meadow", "acc": "#4d7c62", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#cfe4ee\"/><stop offset=\"1\" stop-color=\"#f3f8f6\"/></linearGradient></defs>\n<rect width=\"1180\" height=\"210\" fill=\"url(#s)\"/><ellipse cx=\"300\" cy=\"40\" rx=\"90\" ry=\"14\" fill=\"#fff\" opacity=\".8\"/><ellipse cx=\"980\" cy=\"60\" rx=\"70\" ry=\"11\" fill=\"#fff\" opacity=\".7\"/>\n<path d=\"M300 190 L560 40 L640 110 L700 70 L880 190Z\" fill=\"#9aaec0\"/><path d=\"M500 190 L720 30 L760 70 L800 55 L1000 190Z\" fill=\"#7f95ab\"/>\n<path d=\"M720 30 L690 72 L712 66 L725 86 L745 62 L760 70Z\" fill=\"#fff\"/><path d=\"M560 40 L535 80 L560 72 L580 92 L600 70 L640 110 L600 80Z\" fill=\"#fff\" opacity=\".95\"/>\n<path d=\"M0 176 Q250 150 520 180 T1180 165 V210 H0Z\" fill=\"#a9c7a0\"/><path d=\"M0 196 Q300 176 640 196 T1180 190 V210 H0Z\" fill=\"#6f9a74\"/>\n<g fill=\"#3f6b52\"><path d=\"M90 196 l14 -46 l14 46z\"/><path d=\"M122 200 l12 -38 l12 38z\"/><path d=\"M1040 196 l14 -46 l14 46z\"/><path d=\"M1076 200 l10 -32 l10 32z\"/></g>\n<g fill=\"#f2d98a\"><circle cx=\"420\" cy=\"198\" r=\"2.5\"/><circle cx=\"470\" cy=\"202\" r=\"2.5\"/><circle cx=\"780\" cy=\"199\" r=\"2.5\"/></g></svg>"},
+"swiss-winter":{"n": "Swiss Winter", "acc": "#4d78a5", "svg": "<svg viewBox=\"0 0 1180 210\" preserveAspectRatio=\"xMidYMid slice\"><defs><linearGradient id=\"s\" x1=\"0\" y1=\"0\" x2=\"0\" y2=\"1\"><stop offset=\"0\" stop-color=\"#dfe9f3\"/><stop offset=\"1\" stop-color=\"#f7f9fc\"/></linearGradient></defs>\n<rect width=\"1180\" height=\"210\" fill=\"url(#s)\"/><g fill=\"#fff\"><circle cx=\"200\" cy=\"40\" r=\"2.5\"/><circle cx=\"420\" cy=\"70\" r=\"2\"/><circle cx=\"760\" cy=\"30\" r=\"2.5\"/><circle cx=\"1000\" cy=\"80\" r=\"2\"/><circle cx=\"1100\" cy=\"40\" r=\"2.5\"/></g>\n<path d=\"M480 190 L690 25 L745 78 L790 55 L980 190Z\" fill=\"#aebfd2\"/><path d=\"M690 25 L655 78 L685 66 L702 92 L722 64 L745 78Z\" fill=\"#fff\"/>\n<path d=\"M0 178 Q250 152 520 180 T1180 168 V210 H0Z\" fill=\"#fff\"/><path d=\"M0 198 Q300 182 650 198 T1180 192 V210 H0Z\" fill=\"#e6eef6\"/>\n<g fill=\"#fff\" stroke=\"#9db0c2\" stroke-width=\"2\"><path d=\"M130 196 l18 -52 l18 52z\"/><path d=\"M170 200 l14 -40 l14 40z\"/></g>\n<g transform=\"translate(1000,150)\"><rect x=\"0\" y=\"22\" width=\"56\" height=\"30\" fill=\"#b98a5f\"/><path d=\"M-6 24 L28 0 L62 24Z\" fill=\"#fff\" stroke=\"#9db0c2\" stroke-width=\"2\"/><rect x=\"22\" y=\"32\" width=\"12\" height=\"20\" fill=\"#6d4b32\"/><rect x=\"40\" y=\"30\" width=\"9\" height=\"9\" fill=\"#f3d98a\"/></g></svg>"}};
+</script>
+<script>
 (function(){
   "use strict";
-
   var $ = function(id){ return document.getElementById(id); };
-  var canvas = $("reactor"), ctx = canvas.getContext("2d");
-  var linesEl = $("lines"), callerEl = $("caller"), durEl = $("dur"), statusEl = $("status");
-  var chip = $("chip"), chipText = $("chipText");
-  var pre = $("pre"), post = $("post"), preErr = $("preErr");
 
-  var call = {
-    active: false,
-    muted: false,
-    startedAt: 0,
-    timer: null,
-    finals: [],        // finished speech lines
-    interim: ""        // line still being recognised
-  };
-
-  var audio = { ctx: null, analyser: null, buf: null, stream: null };
-  var rec = null, wantRec = false;
-  var level = 0, smooth = 0, hue = 0;   // 0 = cyan, 1 = warm
-
-  /* ---------------- ring ---------------- */
-
-  function resize(){
-    var dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var r = canvas.getBoundingClientRect();
-    canvas.width  = Math.max(1, Math.round(r.width  * dpr));
-    canvas.height = Math.max(1, Math.round(r.height * dpr));
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-  }
-  window.addEventListener("resize", resize);
-  window.addEventListener("orientationchange", function(){ setTimeout(resize, 250); });
-
-  function ring(cx, cy, radius, width, alpha, dash, dashOffset, colour){
-    ctx.save();
-    ctx.strokeStyle = colour;
-    ctx.globalAlpha = alpha;
-    ctx.lineWidth = width;
-    if (dash) ctx.setLineDash(dash);
-    ctx.lineDashOffset = dashOffset || 0;
-    ctx.beginPath();
-    ctx.arc(cx, cy, radius, 0, Math.PI * 2);
-    ctx.stroke();
-    ctx.restore();
-  }
-
-  function draw(t){
-    var w = canvas.width, h = canvas.height, dpr = Math.min(window.devicePixelRatio || 1, 2);
-    var vw = w / dpr, vh = h / dpr;
-    ctx.clearRect(0, 0, vw, vh);
-
-    var cx = vw / 2, cy = vh / 2;
-    var R = Math.min(vw, vh) * 0.36;
-    if (R < 40) return;
-
-    // warm shift while he is speaking, cyan otherwise
-    var warm = hue;
-    var core   = warm > 0.5 ? "255,179,71" : "110,230,255";
-    var coreHi = warm > 0.5 ? "255,215,170" : "191,246,255";
-    var lv = smooth;
-
-    // outer rotating dashed ring
-    ring(cx, cy, R * 1.16, 1.2, 0.30 + lv * 0.25, [2, 9], -(t * 0.012) % 11, "rgba(" + core + ",1)");
-
-    // coil ticks
-    var ticks = 48;
-    for (var i = 0; i < ticks; i++){
-      var a = (i / ticks) * Math.PI * 2 - Math.PI / 2;
-      var long = (i % 4 === 0);
-      var r1 = R * 1.045;
-      var r2 = R * (long ? 1.115 : 1.075);
-      ctx.save();
-      ctx.strokeStyle = "rgba(" + core + ",1)";
-      ctx.globalAlpha = (long ? 0.55 : 0.24) + lv * 0.3;
-      ctx.lineWidth = long ? 1.6 : 1;
-      ctx.beginPath();
-      ctx.moveTo(cx + Math.cos(a) * r1, cy + Math.sin(a) * r1);
-      ctx.lineTo(cx + Math.cos(a) * r2, cy + Math.sin(a) * r2);
-      ctx.stroke();
-      ctx.restore();
+  /* ---------------- centre unit: tracks + ticks ---------------- */
+  (function buildUnit(){
+    var NS = "http://www.w3.org/2000/svg";
+    var ticks = $("ticks"), tracks = $("tracks");
+    for (var i = 0; i < 96; i++){
+      var a = (i / 96) * Math.PI * 2;
+      var major = (i % 8 === 0);
+      var r1 = 168, r2 = major ? 180 : 174;
+      var l = document.createElementNS(NS, "line");
+      l.setAttribute("x1", 200 + Math.cos(a) * r1);
+      l.setAttribute("y1", 200 + Math.sin(a) * r1);
+      l.setAttribute("x2", 200 + Math.cos(a) * r2);
+      l.setAttribute("y2", 200 + Math.sin(a) * r2);
+      l.setAttribute("class", major ? "tick major" : "tick");
+      ticks.appendChild(l);
     }
-
-    // main ring, brightens with the voice
-    ring(cx, cy, R, 2 + lv * 2.2, 0.55 + lv * 0.45, null, 0, "rgba(" + coreHi + ",1)");
-    ring(cx, cy, R * 0.94, 1, 0.18 + lv * 0.25, null, 0, "rgba(" + core + ",1)");
-
-    // three arcs that turn slowly the other way
-    ctx.save();
-    ctx.strokeStyle = "rgba(" + core + ",1)";
-    ctx.globalAlpha = 0.35 + lv * 0.4;
-    ctx.lineWidth = 3;
-    for (var k = 0; k < 3; k++){
-      var start = (t * 0.0006) + k * (Math.PI * 2 / 3);
-      ctx.beginPath();
-      ctx.arc(cx, cy, R * 1.005, start, start + 0.34);
-      ctx.stroke();
-    }
-    ctx.restore();
-
-    // coil segments between the ring and the core
-    var segs = 12;
-    for (var s = 0; s < segs; s++){
-      var a0 = (s / segs) * Math.PI * 2 + t * 0.00018;
-      var a1 = a0 + (Math.PI * 2 / segs) * 0.52;
-      ctx.save();
-      ctx.strokeStyle = "rgba(" + core + ",1)";
-      ctx.globalAlpha = 0.26 + lv * 0.55;
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      ctx.arc(cx, cy, R * 0.63, a0, a1);
-      ctx.stroke();
-      ctx.restore();
-    }
-    ring(cx, cy, R * 0.50, 1, 0.20 + lv * 0.35, null, 0, "rgba(" + core + ",1)");
-
-    // inner core
-    var cr = R * (0.16 + lv * 0.16);
-    var g = ctx.createRadialGradient(cx, cy, cr * 0.2, cx, cy, R * 0.58);
-    g.addColorStop(0,   "rgba(" + coreHi + "," + (0.60 + lv * 0.40) + ")");
-    g.addColorStop(0.30,"rgba(" + core + "," + (0.20 + lv * 0.40) + ")");
-    g.addColorStop(1,   "rgba(" + core + ",0)");
-    ctx.save();
-    ctx.fillStyle = g;
-    ctx.beginPath();
-    ctx.arc(cx, cy, R * 0.58, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-
-    ctx.save();
-    ctx.fillStyle = "rgba(" + coreHi + ",1)";
-    ctx.globalAlpha = 0.55 + lv * 0.45;
-    ctx.beginPath();
-    ctx.arc(cx, cy, Math.max(2, cr * 0.22), 0, Math.PI * 2);
-    ctx.fill();
-    ctx.restore();
-  }
-
-  function frame(t){
-    requestAnimationFrame(frame);
-    smooth += (level - smooth) * (level > smooth ? 0.30 : 0.07);
-    var want = smooth > 0.13 ? 1 : 0;
-    hue += (want - hue) * 0.08;
-    draw(t || 0);
-  }
+    [158, 138, 112, 86, 60].forEach(function(r, i){
+      var c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", 200); c.setAttribute("cy", 200); c.setAttribute("r", r);
+      c.setAttribute("class", "trackc");
+      c.setAttribute("opacity", i === 0 ? 0.30 : (i === 4 ? 0.26 : 0.14));
+      tracks.appendChild(c);
+    });
+  })();
 
   /* ---------------- microphone ---------------- */
+  var mic = { on:false, stream:null, ctx:null, an:null, buf:null, level:0 };
+  var wave = $("wave"), wctx = wave.getContext("2d");
+  var micArc = $("micArc"), micNum = $("micNum"), pill = $("pill"), pillText = $("pillText");
+  var CIRC = 232.5;
+
+  function sizeWave(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var r = wave.getBoundingClientRect();
+    wave.width = Math.max(1, Math.round(r.width * dpr));
+    wave.height = Math.max(1, Math.round(r.height * dpr));
+    wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawWave(){
+    var w = wave.width / (Math.min(window.devicePixelRatio || 1, 2));
+    var h = wave.height / (Math.min(window.devicePixelRatio || 1, 2));
+    wctx.clearRect(0, 0, w, h);
+    var mid = h / 2;
+    var bars = 56, gap = 2;
+    var bw = Math.max(1.4, (w - gap * (bars - 1)) / bars);
+    for (var i = 0; i < bars; i++){
+      var t = i / (bars - 1);
+      var shape = Math.sin(Math.PI * t);
+      var amp = mic.on ? mic.level * shape : 0;
+      var bh = Math.max(1, amp * (h - 4) * 1.6);
+      var x = i * (bw + gap);
+      wctx.fillStyle = mic.on
+        ? "rgba(54,211,153," + (0.35 + amp * 1.5) + ")"
+        : "rgba(0,211,169,.18)";
+      wctx.fillRect(x, mid - bh / 2, bw, bh);
+    }
+  }
 
   function readLevel(){
-    if (!audio.analyser) { level = 0; return; }
-    audio.analyser.getByteTimeDomainData(audio.buf);
-    var sum = 0, n = audio.buf.length;
-    for (var i = 0; i < n; i++){
-      var v = (audio.buf[i] - 128) / 128;
-      sum += v * v;
-    }
+    if (!mic.an){ mic.level = 0; return; }
+    mic.an.getByteTimeDomainData(mic.buf);
+    var sum = 0, n = mic.buf.length;
+    for (var i = 0; i < n; i++){ var v = (mic.buf[i] - 128) / 128; sum += v * v; }
     var rms = Math.sqrt(sum / n);
-    level = Math.min(1, rms * 5.5);
+    mic.level = Math.min(1, rms * 5.2);
   }
-  setInterval(readLevel, 60);
 
-  function startAudio(){
+  function frame(){
+    requestAnimationFrame(frame);
+    readLevel();
+    var pct = Math.round(mic.level * 100);
+    micArc.setAttribute("stroke-dashoffset", String(CIRC - (CIRC * mic.level)));
+    micNum.textContent = mic.on ? String(pct) : "0";
+    drawWave();
+  }
+
+  function setPill(kind, text){
+    pill.setAttribute("data-s", kind);
+    pillText.textContent = text;
+  }
+
+  function micOff(msg){
+    if (mic.stream) mic.stream.getTracks().forEach(function(t){ t.stop(); });
+    if (mic.ctx && mic.ctx.state !== "closed") mic.ctx.close();
+    mic.on = false; mic.stream = null; mic.ctx = null; mic.an = null; mic.buf = null; mic.level = 0;
+    setPill(msg === "blocked" ? "blocked" : "tap", msg === "blocked" ? "Mic blocked" : "Tap to listen");
+    $("micLbl").textContent = msg === "blocked" ? "MIC BLOCKED" : "MIC OFF";
+    $("micDot").className = "dot warn";
+    $("modVoice").classList.remove("on");
+  }
+
+  function micOn(){
     return navigator.mediaDevices.getUserMedia({
       audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true }
     }).then(function(stream){
-      audio.stream = stream;
+      mic.stream = stream;
       var AC = window.AudioContext || window.webkitAudioContext;
-      audio.ctx = new AC();
-      var src = audio.ctx.createMediaStreamSource(stream);
-      audio.analyser = audio.ctx.createAnalyser();
-      audio.analyser.fftSize = 1024;
-      audio.buf = new Uint8Array(audio.analyser.fftSize);
-      src.connect(audio.analyser);
-      if (audio.ctx.state === "suspended") audio.ctx.resume();
-      stream.getAudioTracks().forEach(function(tr){
-        tr.addEventListener("ended", function(){ setChip("blocked", "Mic off"); });
-      });
+      mic.ctx = new AC();
+      var src = mic.ctx.createMediaStreamSource(stream);
+      mic.an = mic.ctx.createAnalyser();
+      mic.an.fftSize = 1024;
+      mic.buf = new Uint8Array(mic.an.fftSize);
+      src.connect(mic.an);
+      if (mic.ctx.state === "suspended") mic.ctx.resume();
+      mic.on = true;
+      setPill("live", "Listening");
+      $("micLbl").textContent = "MIC LIVE";
+      $("micDot").className = "dot live";
+      $("modVoice").classList.add("on");
+    }).catch(function(err){
+      var denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
+      micOff(denied ? "blocked" : "off");
     });
   }
 
-  function stopAudio(){
-    if (audio.stream) audio.stream.getTracks().forEach(function(t){ t.stop(); });
-    if (audio.ctx && audio.ctx.state !== "closed") audio.ctx.close();
-    audio = { ctx: null, analyser: null, buf: null, stream: null };
-    level = 0;
+  function toggleMic(){
+    if (mic.on) micOff("off"); else micOn();
   }
 
-  /* ---------------- live text ---------------- */
+  /* ---------------- telemetry ---------------- */
+  var boot = Date.now();
+  var battery = null;
 
-  function paintLines(){
-    var html = "";
-    var recent = call.finals.slice(-8);
-    for (var i = 0; i < recent.length; i++){
-      html += '<div class="l">' + esc(recent[i]) + "</div>";
-    }
-    if (call.interim){
-      html += '<div class="l interim">' + esc(call.interim) + "</div>";
-    }
-    if (!html){
-      html = '<div class="hint">' + (call.active ? "Listening for your voice" : "Your words will appear here") + "</div>";
-    }
-    linesEl.innerHTML = html;
-    linesEl.scrollTop = linesEl.scrollHeight;
+  function pad(n){ return n < 10 ? "0" + n : "" + n; }
+  function uptime(){
+    var s = Math.floor((Date.now() - boot) / 1000);
+    return pad(Math.floor(s / 60)) + ":" + pad(s % 60);
   }
-
-  function esc(s){
-    return String(s).replace(/[&<>"']/g, function(c){
-      return { "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c];
-    });
-  }
-
-  function startSpeech(){
-    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
-    if (!SR) return null;
-    var r = new SR();
-    r.continuous = true;
-    r.interimResults = true;
-    r.lang = "en-IN";
-    r.onresult = function(ev){
-      var interim = "";
-      for (var i = ev.resultIndex; i < ev.results.length; i++){
-        var res = ev.results[i];
-        if (res.isFinal){
-          var txt = (res[0] && res[0].transcript || "").trim();
-          if (txt) call.finals.push(txt);
-        } else {
-          interim += res[0] && res[0].transcript || "";
-        }
-      }
-      call.interim = interim.trim();
-      paintLines();
-    };
-    r.onerror = function(ev){
-      if (ev.error === "not-allowed" || ev.error === "service-not-allowed"){
-        wantRec = false;
-        statusEl.textContent = "Live text blocked";
-      }
-    };
-    r.onend = function(){
-      if (wantRec && call.active && !call.muted){
-        setTimeout(function(){
-          try { r.start(); } catch (e) { /* already starting */ }
-        }, 300);
-      }
-    };
-    try { r.start(); } catch (e) { return null; }
-    return r;
-  }
-
-  function stopSpeech(){
-    wantRec = false;
-    if (rec){ try { rec.stop(); } catch (e) {} }
-    rec = null;
-  }
-
-  /* ---------------- state ---------------- */
-
-  function setChip(kind, text){
-    chip.classList.add("show");
-    chip.setAttribute("data-s", kind);
-    chipText.textContent = text;
-  }
-
-  function two(n){ return n < 10 ? "0" + n : "" + n; }
-
-  function elapsed(){
-    var s = Math.max(0, Math.floor((Date.now() - call.startedAt) / 1000));
-    return two(Math.floor(s / 60)) + ":" + two(s % 60);
+  function zoneShort(){
+    try{
+      var parts = new Intl.DateTimeFormat("en-GB", { timeZoneName: "short" }).formatToParts(new Date());
+      for (var i = 0; i < parts.length; i++) if (parts[i].type === "timeZoneName") return parts[i].value;
+    }catch(e){}
+    return (Intl.DateTimeFormat().resolvedOptions().timeZone || "—").split("/").pop();
   }
 
   function tick(){
-    durEl.textContent = elapsed();
-    var speaking = smooth > 0.13 && !call.muted;
-    statusEl.textContent = call.muted ? "Mic muted" : (speaking ? "Hearing you" : "Listening");
-  }
-
-  function startCall(){
-    var name = ($("who").value || "").trim();
-    callerEl.textContent = name || "Unknown caller";
-    try { localStorage.setItem("jarvis_call_name", name); } catch (e) {}
-
-    preErr.hidden = true;
-    call.active = true;
-    call.muted = false;
-    call.startedAt = Date.now();
-    call.finals = [];
-    call.interim = "";
-    paintLines();
-    durEl.textContent = "00:00";
-    statusEl.textContent = "Starting";
-    setChip("live", "Mic on");
-    pre.classList.remove("show");
-    post.classList.remove("show");
-
-    startAudio().then(function(){
-      setChip("live", "Mic on");
-      statusEl.textContent = "Listening";
-      wantRec = true;
-      rec = startSpeech();
-      if (!rec){
-        call.finals.push("[Live text is not available in this browser. The ring still follows your voice.]");
-        paintLines();
-      }
-    }).catch(function(err){
-      var denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
-      setChip("blocked", denied ? "Mic blocked" : "Mic error");
-      statusEl.textContent = denied ? "Microphone blocked" : "No microphone";
-      preErr.hidden = false;
-      preErr.textContent = denied
-        ? "The microphone was blocked. Allow it for this site in Chrome, then press Start again."
-        : "No microphone was available. Check the phone's mic permission, then press Start again.";
-      pre.classList.add("show");
-      endCall(true);
-    });
-
-    clearInterval(call.timer);
-    call.timer = setInterval(tick, 500);
-  }
-
-  function endCall(silent){
-    if (call.timer) { clearInterval(call.timer); call.timer = null; }
-    var was = call.active;
-    call.active = false;
-    stopSpeech();
-    stopAudio();
-    level = 0;
-    if (!was) return;
-
-    var finalDur = elapsed();
-    durEl.textContent = finalDur;
-    statusEl.textContent = "Call ended";
-    chip.classList.remove("show");
-
-    if (silent) return;
-    $("postDur").textContent = finalDur;
-    var box = $("postText");
-    if (call.finals.length){
-      box.innerHTML = call.finals.map(function(l){ return "<p>" + esc(l) + "</p>"; }).join("");
+    var d = new Date();
+    $("clock").textContent = pad(d.getHours()) + ":" + pad(d.getMinutes()) + ":" + pad(d.getSeconds());
+    $("dateLbl").textContent = d.toLocaleDateString("en-GB", { day:"2-digit", month:"short" }).toUpperCase();
+    $("tZone").textContent = zoneShort();
+    $("tUp").textContent = uptime();
+    $("tView").textContent = window.innerWidth + "×" + window.innerHeight + " @" + (window.devicePixelRatio || 1).toFixed(1);
+    $("tLook").textContent = currentLook === "hud" ? "HUD" : LOOKS[currentLook].n;
+    $("infoLook").textContent = currentLook === "hud" ? "HUD" : LOOKS[currentLook].n;
+    $("tBat").textContent = battery
+      ? Math.round(battery.level * 100) + "%" + (battery.charging ? " CHG" : "")
+      : "N/A";
+    if (battery){
+      var p = Math.round(battery.level * 100);
+      $("batArc").setAttribute("stroke-dashoffset", String(CIRC - CIRC * battery.level));
+      $("batNum").textContent = String(p);
     } else {
-      box.innerHTML = '<p class="empty">No speech was captured on this call.</p>';
+      $("batArc").setAttribute("stroke-dashoffset", String(CIRC));
+      $("batNum").textContent = "—";
     }
-    post.classList.add("show");
+    var on = navigator.onLine;
+    $("linkLbl").textContent = on ? "LINK ONLINE" : "LINK OFFLINE";
+    $("linkDot").className = "dot" + (on ? "" : " warn");
+    var c = navigator.connection || navigator.mozConnection || navigator.webkitConnection;
+    $("tNet").textContent = on
+      ? ((c && c.effectiveType ? c.effectiveType.toUpperCase() : "ONLINE") + (c && c.downlink ? " · " + c.downlink + " Mb" : ""))
+      : "OFFLINE";
+  }
+
+  function initTelemetry(){
+    $("tCores").textContent = navigator.hardwareConcurrency ? navigator.hardwareConcurrency + " THREADS" : "N/A";
+    $("tMem").textContent = navigator.deviceMemory ? navigator.deviceMemory + " GB" : "N/A";
+    $("tVoice").textContent = (window.SpeechRecognition || window.webkitSpeechRecognition) ? "READY" : "NONE";
+    if (navigator.getBattery){
+      navigator.getBattery().then(function(b){
+        battery = b;
+        b.addEventListener("levelchange", tick);
+        b.addEventListener("chargingchange", tick);
+        tick();
+      }).catch(function(){ battery = null; });
+    }
+    window.addEventListener("online", tick);
+    window.addEventListener("offline", tick);
+    setInterval(tick, 1000);
+    tick();
+  }
+
+  /* ---------------- looks ---------------- */
+  var currentLook = "hud";
+
+  function prefixIds(svg, id){
+    return svg.replace(/id="([^"]+)"/g, function(_, m){ return 'id="' + id + "-" + m + '"'; })
+              .replace(/url\(#([^)]+)\)/g, function(_, m){ return "url(#" + id + "-" + m + ")"; });
+  }
+
+  function applyLook(id){
+    currentLook = (id && LOOKS[id]) ? id : "hud";
+    var l = LOOKS[currentLook];
+    document.documentElement.style.setProperty("--acc", l ? l.acc : "#00d3a9");
+    document.documentElement.style.setProperty("--hair", l ? hexA(l.acc, .22) : "rgba(0,211,169,.22)");
+    document.documentElement.style.setProperty("--hair-2", l ? hexA(l.acc, .40) : "rgba(0,211,169,.40)");
+    var scene = $("scene");
+    scene.innerHTML = l ? prefixIds(l.svg, "sc") : "";
+    scene.style.opacity = l ? "0.16" : "0";
+    try { localStorage.setItem("jarvis_hud_look", currentLook); } catch (e) {}
+    buildLookList();
+    tick();
+  }
+
+  function hexA(hex, a){
+    var h = (hex || "").replace("#", "");
+    if (h.length === 3) h = h[0] + h[0] + h[1] + h[1] + h[2] + h[2];
+    var n = parseInt(h, 16);
+    if (isNaN(n)) return "rgba(0,211,169," + a + ")";
+    return "rgba(" + ((n >> 16) & 255) + "," + ((n >> 8) & 255) + "," + (n & 255) + "," + a + ")";
+  }
+
+  function buildLookList(){
+    var box = $("lookList");
+    if (!box) return;
+    var html = "";
+    html += '<button class="look" data-look="hud" aria-current="' + (currentLook === "hud") + '">' +
+            '<span class="thumb" style="border-color:rgba(0,211,169,.3);background:linear-gradient(90deg,#00d3a9,#36d399)"></span>' +
+            '<span class="nm">HUD</span><span class="sw" style="background:#00d3a9"></span></button>';
+    Object.keys(LOOKS).forEach(function(id){
+      var l = LOOKS[id];
+      html += '<button class="look" data-look="' + id + '" aria-current="' + (currentLook === id) + '">' +
+              '<span class="thumb">' + prefixIds(l.svg, "th-" + id) + "</span>" +
+              '<span class="nm">' + l.n + "</span>" +
+              '<span class="sw" style="background:' + l.acc + '"></span></button>';
+    });
+    box.innerHTML = html;
+  }
+
+  /* ---------------- sheets ---------------- */
+  function openSheet(id){
+    closeSheets();
+    $(id).classList.add("show");
+  }
+  function closeSheets(){
+    document.querySelectorAll(".sheet").forEach(function(s){ s.classList.remove("show"); });
   }
 
   /* ---------------- wiring ---------------- */
-
-  $("startBtn").addEventListener("click", startCall);
-  $("who").addEventListener("keydown", function(e){ if (e.key === "Enter") startCall(); });
-  $("endBtn").addEventListener("click", function(){ endCall(false); });
-
-  chip.addEventListener("click", function(){
-    if (!call.active) return;
-    call.muted = !call.muted;
-    if (call.muted){
-      stopSpeech();
-      if (audio.stream) audio.stream.getAudioTracks().forEach(function(t){ t.enabled = false; });
-      setChip("muted", "Mic muted");
-      statusEl.textContent = "Mic muted";
+  pill.addEventListener("click", toggleMic);
+  $("modVoice").addEventListener("click", toggleMic);
+  $("modCall").addEventListener("click", function(){ location.href = "call.html"; });
+  $("modLooks").addEventListener("click", function(){ openSheet("looksSheet"); });
+  $("modInfo").addEventListener("click", function(){ openSheet("infoSheet"); });
+  $("modHome").addEventListener("click", function(){ closeSheets(); applyLook("hud"); });
+  $("modFull").addEventListener("click", function(){
+    var d = document;
+    if (!d.fullscreenElement && !d.webkitFullscreenElement){
+      var el = d.documentElement;
+      (el.requestFullscreen || el.webkitRequestFullscreen || function(){}).call(el);
     } else {
-      if (audio.stream) audio.stream.getAudioTracks().forEach(function(t){ t.enabled = true; });
-      setChip("live", "Mic on");
-      wantRec = true;
-      rec = startSpeech();
-      statusEl.textContent = "Listening";
+      (d.exitFullscreen || d.webkitExitFullscreen || function(){}).call(d);
     }
   });
 
-  $("againBtn").addEventListener("click", function(){
-    post.classList.remove("show");
-    callerEl.textContent = ($("who").value || "").trim() || "Unknown caller";
-    pre.classList.add("show");
+  $("lookList").addEventListener("click", function(e){
+    var b = e.target.closest("[data-look]");
+    if (!b) return;
+    applyLook(b.getAttribute("data-look"));
+    closeSheets();
   });
-
-  $("copyBtn").addEventListener("click", function(){
-    var text = "Call " + $("postDur").textContent + "\n\n" + (call.finals.join("\n") || "(no speech captured)");
-    var btn = this;
-    var done = function(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy"; }, 1500); };
-    if (navigator.clipboard && navigator.clipboard.writeText){
-      navigator.clipboard.writeText(text).then(done, function(){});
-    } else {
-      var ta = document.createElement("textarea");
-      ta.value = text; document.body.appendChild(ta); ta.select();
-      try { document.execCommand("copy"); done(); } catch (e) {}
-      document.body.removeChild(ta);
-    }
+  document.querySelectorAll("[data-close]").forEach(function(b){
+    b.addEventListener("click", closeSheets);
   });
-
-  // leaving the page ends the call cleanly
-  window.addEventListener("pagehide", function(){ stopSpeech(); stopAudio(); });
-  document.addEventListener("visibilitychange", function(){
-    if (document.hidden && call.active && !call.muted){ stopSpeech(); }
-    else if (!document.hidden && call.active && !call.muted && !rec){ wantRec = true; rec = startSpeech(); }
-  });
+  document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeSheets(); });
+  window.addEventListener("pagehide", function(){ micOff("off"); });
+  window.addEventListener("resize", function(){ sizeWave(); });
 
   /* ---------------- boot ---------------- */
-
-  var qs = new URLSearchParams(location.search);
-  var preset = qs.get("name") || "";
-  if (!preset) { try { preset = localStorage.getItem("jarvis_call_name") || ""; } catch (e) {} }
-  if (preset){ $("who").value = preset; callerEl.textContent = preset; }
-
-  resize();
-  paintLines();
+  var saved = null;
+  try { saved = localStorage.getItem("jarvis_hud_look"); } catch (e) {}
+  applyLook(saved || "hud");
+  sizeWave();
+  drawWave();
+  initTelemetry();
+  setPill("tap", "Tap to listen");
   requestAnimationFrame(frame);
-  setTimeout(function(){ $("splash").classList.add("out"); }, 1700);
-  setTimeout(function(){
-    var s = $("splash"); if (s && s.parentNode) s.parentNode.removeChild(s);
-    pre.classList.add("show");
-    $("who").focus();
-  }, 2500);
 })();
 </script>
 </body>
