@@ -202,9 +202,10 @@ body{
 /* ---------- phone / narrow ---------- */
 @media (max-width:860px){
   #stage{
-    grid-template-columns:56px minmax(0,1fr);
+    grid-template-columns:52px minmax(0,1fr);
     grid-template-areas:"meters core" "tele tele";
-    align-items:center;gap:10px 12px;
+    grid-template-rows:auto auto;align-content:center;
+    align-items:center;gap:26px 12px;
   }
   #meters{grid-area:meters;gap:10px}
   .meter{width:50px}
@@ -222,7 +223,7 @@ body{
   .trow{padding:2.5px 0}
   .trow span{font-size:7.5px;letter-spacing:.16em}
   .trow b{font-size:9px}
-  #unit{width:min(100%,clamp(160px,40vw,260px))}
+  #unit{width:min(100%,clamp(190px,62vw,300px))}
 }
 @media (max-width:520px){
   #tele .trow.opt{display:none}
