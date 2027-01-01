@@ -1,0 +1,515 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#000000">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<title>J.A.R.V.I.S. — Call</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+:root{
+  --ground:#000000;
+  --ground2:#0a0d13;
+  --acc:#00d3a9;
+  --mint:#36d399;
+  --amber:#e7c049;
+  --ink:#eef4f6;
+  --grey:#8b979e;
+  --faint:rgba(139,151,158,.55);
+  --hair:rgba(0,211,169,.22);
+  --hair-2:rgba(0,211,169,.40);
+  --pad:16px;
+}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{
+  margin:0;background:var(--ground);color:var(--ink);overflow:hidden;
+  font-family:"Rajdhani",system-ui,-apple-system,"Segoe UI",sans-serif;
+  background-image:radial-gradient(120% 90% at 50% 40%,var(--ground2) 0%,#04060a 55%,#000 100%);
+  background-attachment:fixed;-webkit-user-select:none;user-select:none;
+}
+.mono{font-family:ui-monospace,"SF Mono",Menlo,monospace}
+.lbl{font-size:9px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;color:var(--grey)}
+
+#hud{
+  position:fixed;inset:0;display:flex;flex-direction:column;overflow-y:auto;overscroll-behavior:none;
+  padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + var(--pad))
+          calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + var(--pad));
+  gap:8px;
+}
+
+/* header */
+header{display:grid;grid-template-columns:1fr auto 1fr;align-items:start;gap:8px;flex:0 0 auto}
+#back{
+  justify-self:start;display:inline-flex;align-items:center;gap:6px;background:none;
+  border:1px solid var(--hair);border-radius:2px;color:var(--grey);cursor:pointer;
+  padding:5px 9px;font:inherit;font-size:8.5px;font-weight:600;letter-spacing:.22em;text-transform:uppercase;
+  text-decoration:none;
+}
+#back:hover{color:var(--mint);border-color:var(--hair-2)}
+#mid{text-align:center;min-width:0}
+.caller{
+  font-size:clamp(20px,6.4vw,30px);font-weight:600;letter-spacing:.18em;color:var(--ink);
+  text-transform:uppercase;line-height:1.15;word-break:break-word;
+}
+.meta{
+  margin-top:6px;display:flex;align-items:center;justify-content:center;gap:9px;
+  font-size:10px;letter-spacing:.2em;text-transform:uppercase;color:var(--grey);
+  font-variant-numeric:tabular-nums;
+}
+.meta .sep{width:1px;height:9px;background:rgba(139,151,158,.4)}
+
+/* mic chip */
+.chip{
+  justify-self:end;display:none;align-items:center;gap:6px;
+  padding:5px 9px;border:1px solid var(--hair-2);border-radius:2px;background:transparent;
+  font-size:8.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;color:var(--ink);
+  cursor:pointer;
+}
+.chip.show{display:inline-flex}
+.chip .d{width:5px;height:5px;border-radius:50%;background:var(--mint);box-shadow:0 0 6px rgba(54,211,153,.8)}
+.chip[data-s="muted"]{color:var(--amber);border-color:rgba(231,192,73,.5)}
+.chip[data-s="muted"] .d{background:var(--amber);box-shadow:none}
+.chip[data-s="blocked"]{color:var(--grey);border-color:rgba(139,151,158,.4)}
+.chip[data-s="blocked"] .d{background:var(--grey);box-shadow:none}
+
+/* ring */
+main{flex:1 1 auto;min-height:0;display:flex;align-items:center;justify-content:center}
+#unit{width:min(100%,clamp(170px,38vh,300px));aspect-ratio:1}
+#unit svg{width:100%;height:100%;display:block;overflow:visible}
+#unit .tick{stroke:var(--acc);stroke-width:.9;opacity:.2}
+#unit .tick.major{opacity:.4}
+#unit .trackc{fill:none;stroke:var(--acc);stroke-width:.8}
+#unit .arc{fill:none;stroke:var(--mint);stroke-width:2.2;stroke-linecap:round;filter:drop-shadow(0 0 6px rgba(54,211,153,.5))}
+#unit .arc2{stroke:var(--acc);stroke-width:1.6;opacity:.8}
+#unit #rotA{animation:spin 96s linear infinite;transform-origin:200px 200px}
+#unit #rotB{animation:spinR 132s linear infinite;transform-origin:200px 200px}
+@keyframes spin{to{transform:rotate(360deg)}}
+@keyframes spinR{to{transform:rotate(-360deg)}}
+
+/* live text */
+.live{flex:0 0 auto;min-height:76px;max-height:24vh;display:flex;align-items:flex-end;justify-content:center}
+#lines{
+  width:100%;max-height:24vh;overflow-y:auto;scrollbar-width:none;
+  display:flex;flex-direction:column;gap:4px;
+  font-size:13.5px;line-height:1.5;color:var(--grey);
+  -webkit-mask-image:linear-gradient(transparent,#000 22%);mask-image:linear-gradient(transparent,#000 22%);
+}
+#lines::-webkit-scrollbar{display:none}
+#lines .l:last-child{color:var(--ink)}
+#lines .interim{color:var(--faint);font-style:italic}
+#lines .hint{color:var(--faint);font-size:11px;letter-spacing:.14em;text-transform:uppercase;text-align:center}
+
+/* footer */
+footer{flex:0 0 auto;display:flex;flex-direction:column;align-items:center;gap:10px}
+button{font-family:inherit;cursor:pointer}
+.end{
+  background:none;color:var(--ink);border:1px solid var(--hair-2);border-radius:999px;
+  padding:11px 30px;font-size:10px;font-weight:600;letter-spacing:.26em;text-transform:uppercase;
+}
+.end:active{border-color:var(--amber);color:var(--amber)}
+.fine{
+  margin:0;max-width:46ch;text-align:center;
+  font-size:10.5px;line-height:1.55;letter-spacing:.02em;color:rgba(139,151,158,.5);
+}
+.fine b{color:var(--grey);font-weight:600;letter-spacing:.12em;text-transform:uppercase;font-size:9px}
+
+/* overlays */
+.sheet{
+  position:fixed;inset:0;z-index:6;display:none;align-items:center;justify-content:center;
+  padding:calc(env(safe-area-inset-top) + 16px) 16px calc(env(safe-area-inset-bottom) + 16px);
+  background:rgba(0,0,0,.88);backdrop-filter:blur(5px);
+}
+.sheet.show{display:flex}
+.panel{
+  width:100%;max-width:400px;max-height:100%;overflow-y:auto;
+  border:1px solid var(--hair-2);background:rgba(6,9,13,.75);padding:20px 16px;text-align:center;
+}
+.panel h1{margin:0;font-size:10px;font-weight:600;letter-spacing:.3em;text-transform:uppercase;color:var(--grey)}
+.panel .big{margin:8px 0 0;font-size:28px;font-weight:600;letter-spacing:.12em;color:var(--ink);
+  font-variant-numeric:tabular-nums}
+.panel label{display:block;margin:16px 0 6px;font-size:8.5px;letter-spacing:.24em;text-transform:uppercase;
+  color:var(--faint);text-align:left}
+.panel input{
+  width:100%;padding:11px;background:transparent;color:var(--ink);
+  border:1px solid var(--hair);border-radius:2px;font:inherit;font-size:16px;letter-spacing:.06em;
+}
+.panel input:focus{outline:none;border-color:var(--hair-2)}
+.panel .go{
+  margin-top:14px;width:100%;padding:12px;background:none;color:var(--ink);
+  border:1px solid var(--hair-2);border-radius:999px;font-size:10px;font-weight:600;
+  letter-spacing:.26em;text-transform:uppercase;
+}
+.panel .go:active{border-color:var(--mint);color:var(--mint)}
+.panel .note{margin:14px 0 0;font-size:11px;line-height:1.6;color:rgba(139,151,158,.62);text-align:left}
+.panel .note b{color:var(--grey);font-weight:600}
+.transcript{
+  margin:14px 0 0;padding:10px 0;max-height:32vh;overflow-y:auto;text-align:left;
+  border-top:1px solid rgba(0,211,169,.14);border-bottom:1px solid rgba(0,211,169,.14);
+  font-size:12.5px;line-height:1.6;color:var(--grey);
+}
+.transcript p{margin:0 0 8px}
+.transcript p:last-child{margin:0}
+.transcript .empty{color:var(--faint);font-style:italic}
+.row{display:flex;gap:9px;margin-top:14px}
+.row button{
+  flex:1;padding:11px;background:none;color:var(--ink);border:1px solid var(--hair-2);
+  border-radius:999px;font-size:9.5px;font-weight:600;letter-spacing:.2em;text-transform:uppercase;
+}
+.row button.ghost{color:var(--grey);border-color:var(--hair)}
+.err{margin:12px 0 0;font-size:11.5px;line-height:1.5;color:var(--amber);text-align:left}
+#build{text-align:center;font-size:8px;letter-spacing:.3em;text-transform:uppercase;color:rgba(139,151,158,.42)}
+</style>
+</head>
+<body>
+
+<div id="hud">
+  <header>
+    <a id="back" href="index.html">&larr; HUD</a>
+    <div id="mid">
+      <div class="caller" id="caller">Unknown caller</div>
+      <div class="meta">
+        <span id="dur">00:00</span><span class="sep"></span><span id="status">Ready</span>
+      </div>
+    </div>
+    <div class="chip" id="chip" role="button" tabindex="0"><span class="d"></span><span id="chipText">Mic on</span></div>
+  </header>
+
+  <main>
+    <div id="unit">
+      <svg viewBox="0 0 400 400" aria-hidden="true">
+        <defs>
+          <radialGradient id="coreGrad" cx="50%" cy="50%" r="50%">
+            <stop offset="0%" stop-color="#36d399" stop-opacity=".55"/>
+            <stop offset="45%" stop-color="#00d3a9" stop-opacity=".16"/>
+            <stop offset="100%" stop-color="#00d3a9" stop-opacity="0"/>
+          </radialGradient>
+        </defs>
+        <g id="ticks"></g>
+        <g id="tracks"></g>
+        <circle id="coreGlow" cx="200" cy="200" r="80" fill="url(#coreGrad)"></circle>
+        <g id="rotA"><path class="arc" d="M 200 62 A 138 138 0 0 1 296 104"></path></g>
+        <g id="rotB"><path class="arc2" d="M 200 338 A 138 138 0 0 1 104 296"></path></g>
+        <circle id="dot" cx="200" cy="200" r="5" fill="#eafff8" opacity=".9"></circle>
+      </svg>
+    </div>
+  </main>
+
+  <section class="live"><div id="lines"></div></section>
+
+  <footer>
+    <button class="end" id="endBtn" type="button">End call</button>
+    <p class="fine">
+      <b>Inside JARVIS only.</b> This page cannot sit over a WhatsApp call, and Android does not let a
+      web page record the other person, so the live text is your side only. Nothing is stored or
+      uploaded here. Live text runs on the browser's own speech engine, which may process your voice online.
+    </p>
+    <div id="build">Build by Shivan Gandhi</div>
+  </footer>
+</div>
+
+<div class="sheet" id="pre">
+  <div class="panel">
+    <h1>Call</h1>
+    <p class="big" style="font-size:20px;letter-spacing:.2em">READY</p>
+    <label for="who">Who is on the call</label>
+    <input id="who" type="text" placeholder="Type a name" autocomplete="off" autocapitalize="words" enterkeyhint="go">
+    <button class="go" id="startBtn" type="button">Start</button>
+    <p class="err" id="preErr" hidden></p>
+    <p class="note">
+      <b>What this is.</b> A call screen for JARVIS. The unit follows your real voice from the
+      microphone, your own words appear as live text, and the call ends on a card with the duration
+      and the transcript.
+      <br><br>
+      <b>Mic.</b> Chrome asks once. The chip at the top right stays visible while the mic is on, and
+      tapping it mutes.
+    </p>
+  </div>
+</div>
+
+<div class="sheet" id="post">
+  <div class="panel">
+    <h1>Call ended</h1>
+    <p class="big" id="postDur">00:00</p>
+    <div class="transcript" id="postText"></div>
+    <div class="row">
+      <button class="ghost" id="copyBtn" type="button">Copy</button>
+      <button id="againBtn" type="button">New call</button>
+    </div>
+  </div>
+</div>
+
+<script>
+(function(){
+  "use strict";
+  var $ = function(id){ return document.getElementById(id); };
+
+  /* centre unit: tracks + ticks */
+  (function buildUnit(){
+    var NS = "http://www.w3.org/2000/svg";
+    var ticks = $("ticks"), tracks = $("tracks");
+    for (var i = 0; i < 96; i++){
+      var a = (i / 96) * Math.PI * 2;
+      var major = (i % 8 === 0);
+      var r1 = 168, r2 = major ? 180 : 174;
+      var l = document.createElementNS(NS, "line");
+      l.setAttribute("x1", 200 + Math.cos(a) * r1);
+      l.setAttribute("y1", 200 + Math.sin(a) * r1);
+      l.setAttribute("x2", 200 + Math.cos(a) * r2);
+      l.setAttribute("y2", 200 + Math.sin(a) * r2);
+      l.setAttribute("class", major ? "tick major" : "tick");
+      ticks.appendChild(l);
+    }
+    [158, 138, 112, 86, 60].forEach(function(r, i){
+      var c = document.createElementNS(NS, "circle");
+      c.setAttribute("cx", 200); c.setAttribute("cy", 200); c.setAttribute("r", r);
+      c.setAttribute("class", "trackc");
+      c.setAttribute("opacity", i === 0 ? 0.30 : (i === 4 ? 0.26 : 0.14));
+      tracks.appendChild(c);
+    });
+  })();
+
+  var callerEl = $("caller"), durEl = $("dur"), statusEl = $("status");
+  var chip = $("chip"), chipText = $("chipText");
+  var pre = $("pre"), post = $("post"), preErr = $("preErr");
+  var linesEl = $("lines"), coreGlow = $("coreGlow"), dot = $("dot");
+
+  var call = { active:false, muted:false, startedAt:0, timer:null, finals:[], interim:"" };
+  var audio = { ctx:null, an:null, buf:null, stream:null };
+  var rec = null, wantRec = false, level = 0, smooth = 0;
+
+  function readLevel(){
+    if (!audio.an){ level = 0; return; }
+    audio.an.getByteTimeDomainData(audio.buf);
+    var sum = 0, n = audio.buf.length;
+    for (var i = 0; i < n; i++){ var v = (audio.buf[i] - 128) / 128; sum += v * v; }
+    level = Math.min(1, Math.sqrt(sum / n) * 5.2);
+  }
+  setInterval(readLevel, 60);
+
+  function frame(){
+    requestAnimationFrame(frame);
+    smooth += (level - smooth) * (level > smooth ? 0.30 : 0.07);
+    coreGlow.setAttribute("r", String(64 + smooth * 62));
+    coreGlow.setAttribute("opacity", String(0.55 + smooth * 0.45));
+    dot.setAttribute("r", String(4 + smooth * 5));
+  }
+
+  function startAudio(){
+    return navigator.mediaDevices.getUserMedia({
+      audio: { echoCancellation:true, noiseSuppression:true, autoGainControl:true }
+    }).then(function(stream){
+      audio.stream = stream;
+      var AC = window.AudioContext || window.webkitAudioContext;
+      audio.ctx = new AC();
+      var src = audio.ctx.createMediaStreamSource(stream);
+      audio.an = audio.ctx.createAnalyser();
+      audio.an.fftSize = 1024;
+      audio.buf = new Uint8Array(audio.an.fftSize);
+      src.connect(audio.an);
+      if (audio.ctx.state === "suspended") audio.ctx.resume();
+    });
+  }
+
+  function stopAudio(){
+    if (audio.stream) audio.stream.getTracks().forEach(function(t){ t.stop(); });
+    if (audio.ctx && audio.ctx.state !== "closed") audio.ctx.close();
+    audio = { ctx:null, an:null, buf:null, stream:null };
+    level = 0;
+  }
+
+  function esc(s){
+    return String(s).replace(/[&<>"']/g, function(c){
+      return { "&":"&amp;", "<":"&lt;", ">":"&gt;", '"':"&quot;", "'":"&#39;" }[c];
+    });
+  }
+
+  function paintLines(){
+    var html = "", recent = call.finals.slice(-8);
+    for (var i = 0; i < recent.length; i++) html += '<div class="l">' + esc(recent[i]) + "</div>";
+    if (call.interim) html += '<div class="l interim">' + esc(call.interim) + "</div>";
+    if (!html) html = '<div class="hint">' + (call.active ? "Listening for your voice" : "Your words will appear here") + "</div>";
+    linesEl.innerHTML = html;
+    linesEl.scrollTop = linesEl.scrollHeight;
+  }
+
+  function startSpeech(){
+    var SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+    if (!SR) return null;
+    var r = new SR();
+    r.continuous = true; r.interimResults = true; r.lang = "en-IN";
+    r.onresult = function(ev){
+      var interim = "";
+      for (var i = ev.resultIndex; i < ev.results.length; i++){
+        var res = ev.results[i];
+        if (res.isFinal){
+          var txt = (res[0] && res[0].transcript || "").trim();
+          if (txt) call.finals.push(txt);
+        } else {
+          interim += (res[0] && res[0].transcript) || "";
+        }
+      }
+      call.interim = interim.trim();
+      paintLines();
+    };
+    r.onerror = function(ev){
+      if (ev.error === "not-allowed" || ev.error === "service-not-allowed"){
+        wantRec = false;
+        statusEl.textContent = "Live text blocked";
+      }
+    };
+    r.onend = function(){
+      if (wantRec && call.active && !call.muted){
+        setTimeout(function(){ try { r.start(); } catch (e) {} }, 300);
+      }
+    };
+    try { r.start(); } catch (e) { return null; }
+    return r;
+  }
+
+  function stopSpeech(){
+    wantRec = false;
+    if (rec){ try { rec.stop(); } catch (e) {} }
+    rec = null;
+  }
+
+  function setChip(kind, text){
+    chip.classList.add("show");
+    chip.setAttribute("data-s", kind);
+    chipText.textContent = text;
+  }
+
+  function two(n){ return n < 10 ? "0" + n : "" + n; }
+  function elapsed(){
+    var s = Math.max(0, Math.floor((Date.now() - call.startedAt) / 1000));
+    return two(Math.floor(s / 60)) + ":" + two(s % 60);
+  }
+  function tick(){
+    durEl.textContent = elapsed();
+    statusEl.textContent = call.muted ? "Mic muted" : (smooth > 0.13 ? "Hearing you" : "Listening");
+  }
+
+  function startCall(){
+    var name = ($("who").value || "").trim();
+    callerEl.textContent = name || "Unknown caller";
+    try { localStorage.setItem("jarvis_call_name", name); } catch (e) {}
+
+    preErr.hidden = true;
+    call.active = true; call.muted = false; call.startedAt = Date.now();
+    call.finals = []; call.interim = "";
+    paintLines();
+    durEl.textContent = "00:00";
+    statusEl.textContent = "Starting";
+    setChip("live", "Mic on");
+    pre.classList.remove("show");
+    post.classList.remove("show");
+
+    startAudio().then(function(){
+      setChip("live", "Mic on");
+      statusEl.textContent = "Listening";
+      wantRec = true;
+      rec = startSpeech();
+      if (!rec){
+        call.finals.push("[Live text is not available in this browser. The unit still follows your voice.]");
+        paintLines();
+      }
+    }).catch(function(err){
+      var denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
+      setChip("blocked", denied ? "Mic blocked" : "Mic error");
+      statusEl.textContent = denied ? "Microphone blocked" : "No microphone";
+      preErr.hidden = false;
+      preErr.textContent = denied
+        ? "The microphone was blocked. Allow it for this site in Chrome, then press Start again."
+        : "No microphone was available. Check the phone's mic permission, then press Start again.";
+      pre.classList.add("show");
+      endCall(true);
+    });
+
+    clearInterval(call.timer);
+    call.timer = setInterval(tick, 500);
+  }
+
+  function endCall(silent){
+    if (call.timer){ clearInterval(call.timer); call.timer = null; }
+    var was = call.active;
+    call.active = false;
+    stopSpeech(); stopAudio();
+    if (!was) return;
+
+    var finalDur = elapsed();
+    durEl.textContent = finalDur;
+    statusEl.textContent = "Call ended";
+    chip.classList.remove("show");
+    if (silent) return;
+
+    $("postDur").textContent = finalDur;
+    var box = $("postText");
+    box.innerHTML = call.finals.length
+      ? call.finals.map(function(l){ return "<p>" + esc(l) + "</p>"; }).join("")
+      : '<p class="empty">No speech was captured on this call.</p>';
+    post.classList.add("show");
+  }
+
+  $("startBtn").addEventListener("click", startCall);
+  $("who").addEventListener("keydown", function(e){ if (e.key === "Enter") startCall(); });
+  $("endBtn").addEventListener("click", function(){ endCall(false); });
+
+  chip.addEventListener("click", function(){
+    if (!call.active) return;
+    call.muted = !call.muted;
+    if (call.muted){
+      stopSpeech();
+      if (audio.stream) audio.stream.getAudioTracks().forEach(function(t){ t.enabled = false; });
+      setChip("muted", "Mic muted");
+      statusEl.textContent = "Mic muted";
+    } else {
+      if (audio.stream) audio.stream.getAudioTracks().forEach(function(t){ t.enabled = true; });
+      setChip("live", "Mic on");
+      wantRec = true; rec = startSpeech();
+      statusEl.textContent = "Listening";
+    }
+  });
+
+  $("againBtn").addEventListener("click", function(){
+    post.classList.remove("show");
+    callerEl.textContent = ($("who").value || "").trim() || "Unknown caller";
+    pre.classList.add("show");
+  });
+
+  $("copyBtn").addEventListener("click", function(){
+    var text = "Call " + $("postDur").textContent + "\n\n" + (call.finals.join("\n") || "(no speech captured)");
+    var btn = this, done = function(){ btn.textContent = "Copied"; setTimeout(function(){ btn.textContent = "Copy"; }, 1500); };
+    if (navigator.clipboard && navigator.clipboard.writeText){
+      navigator.clipboard.writeText(text).then(done, function(){});
+    } else {
+      var ta = document.createElement("textarea");
+      ta.value = text; document.body.appendChild(ta); ta.select();
+      try { document.execCommand("copy"); done(); } catch (e) {}
+      document.body.removeChild(ta);
+    }
+  });
+
+  window.addEventListener("pagehide", function(){ stopSpeech(); stopAudio(); });
+  document.addEventListener("visibilitychange", function(){
+    if (document.hidden && call.active && !call.muted) stopSpeech();
+    else if (!document.hidden && call.active && !call.muted && !rec){ wantRec = true; rec = startSpeech(); }
+  });
+
+  var saved = "";
+  try { saved = localStorage.getItem("jarvis_call_name") || ""; } catch (e) {}
+  var qs = new URLSearchParams(location.search);
+  var preset = qs.get("name") || saved;
+  if (preset){ $("who").value = preset; callerEl.textContent = preset; }
+
+  paintLines();
+  requestAnimationFrame(frame);
+  setTimeout(function(){ pre.classList.add("show"); $("who").focus(); }, 400);
+})();
+</script>
+</body>
+</html>
