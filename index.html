@@ -74,6 +74,7 @@ body{
 
 /* meters, left */
 #meters{display:flex;flex-direction:column;gap:14px;justify-self:start}
+#spec{display:block;width:96px;height:38px}
 .meter{width:96px;position:relative}
 .meter svg{display:block;width:96px;height:96px;transform:rotate(-90deg)}
 .meter .track{fill:none;stroke:rgba(0,211,169,.16);stroke-width:1}
@@ -176,6 +177,10 @@ body{
 .look .sw{width:9px;height:9px;border-radius:50%;flex:0 0 auto}
 .look[aria-current="true"] .nm{color:var(--mint)}
 .look .now{font-size:8px;letter-spacing:.2em;color:var(--mint);text-transform:uppercase}
+.srow{display:flex;justify-content:space-between;gap:12px;padding:6px 2px;
+  border-bottom:1px solid rgba(0,211,169,.1)}
+.srow span{font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint)}
+.srow b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10.5px;font-weight:400;color:var(--ink)}
 .close{
   margin-top:14px;width:100%;padding:11px;background:none;border:1px solid var(--hair-2);
   color:var(--grey);font:inherit;font-size:10px;font-weight:600;letter-spacing:.24em;text-transform:uppercase;cursor:pointer;
@@ -195,6 +200,7 @@ body{
   #meters{grid-area:meters;gap:10px}
   .meter{width:50px}
   .meter svg{width:50px;height:50px}
+  #spec{width:50px;height:26px}
   .meter .num{font-size:10px}
   .meter .cap{font-size:6.5px;letter-spacing:.18em}
   #core{grid-area:core}
@@ -258,6 +264,7 @@ body{
         <div class="num" id="batNum">—</div>
         <span class="cap">BAT</span>
       </div>
+      <canvas id="spec" aria-label="Input spectrum"></canvas>
     </aside>
 
     <div id="core">
@@ -296,15 +303,17 @@ body{
       <div class="trow opt extra"><span>Memory</span><b id="tMem">—</b></div>
       <div class="trow opt extra"><span>Viewport</span><b id="tView">—</b></div>
       <div class="trow opt"><span>Voice</span><b id="tVoice">—</b></div>
+      <div class="trow opt extra"><span>Engine</span><b id="tEngine">—</b></div>
+      <div class="trow opt extra"><span>Platform</span><b id="tPlat">—</b></div>
       <div class="trow opt extra"><span>Session</span><b id="tUp">—</b></div>
       <div class="trow"><span>Look</span><b id="tLook">HUD</b></div>
     </aside>
   </main>
 
   <nav id="modules">
-    <button class="mod" id="modHome" type="button" aria-label="Home">
-      <span class="ring"><svg viewBox="0 0 24 24"><path d="M4 10.5 12 4l8 6.5V20h-5.5v-5h-5v5H4z"/></svg></span>
-      <span class="cap">Home</span>
+    <button class="mod" id="modSys" type="button" aria-label="System readout">
+      <span class="ring"><svg viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/><circle cx="8" cy="7" r="1.6"/><circle cx="15" cy="12" r="1.6"/><circle cx="10" cy="17" r="1.6"/></svg></span>
+      <span class="cap">System</span>
     </button>
     <button class="mod" id="modCall" type="button" aria-label="Call screen">
       <span class="ring"><svg viewBox="0 0 24 24"><path d="M6.5 4.5c1 0 1.7 1.4 2.1 2.6.3.9-.5 1.5-1 2.1-.4.5-.4.9 0 1.5.9 1.5 2.2 2.8 3.7 3.7.6.4 1 .4 1.5 0 .6-.5 1.2-1.3 2.1-1 .9.3 2.3 1.1 2.3 2.1 0 1.4-1.4 2.5-2.8 2.5-4.9 0-9.7-4.8-9.7-9.7 0-1.4 1-2.3 1.8-2.8z"/></svg></span>
@@ -336,6 +345,15 @@ body{
     <h2>Look</h2>
     <p class="hint">The HUD look is the default. The mountain looks are the same set the app already has.</p>
     <div id="lookList"></div>
+    <button class="close" type="button" data-close>Close</button>
+  </div>
+</div>
+
+<div class="sheet" id="sysSheet">
+  <div class="panel">
+    <h2>System</h2>
+    <p class="hint">Every line here is read from this device just now.</p>
+    <div id="sysList"></div>
     <button class="close" type="button" data-close>Close</button>
   </div>
 </div>
@@ -406,6 +424,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
   }, 1000);
   var wave = $("wave"), wctx = wave.getContext("2d");
   var micArc = $("micArc"), micNum = $("micNum"), pill = $("pill"), pillText = $("pillText");
+  var spec = $("spec"), sctx = spec.getContext("2d"), fbuf = null;
   var CIRC = 232.5;
 
   function sizeWave(){
@@ -414,6 +433,36 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
     wave.width = Math.max(1, Math.round(r.width * dpr));
     wave.height = Math.max(1, Math.round(r.height * dpr));
     wctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function sizeSpec(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var r = spec.getBoundingClientRect();
+    spec.width = Math.max(1, Math.round(r.width * dpr));
+    spec.height = Math.max(1, Math.round(r.height * dpr));
+    sctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawSpec(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = spec.width / dpr, h = spec.height / dpr;
+    sctx.clearRect(0, 0, w, h);
+    var bars = 9, gap = 3;
+    var bw = Math.max(2, (w - gap * (bars - 1)) / bars);
+    for (var i = 0; i < bars; i++){
+      var x = i * (bw + gap);
+      var v = 0;
+      if (mic.on && mic.an && fbuf){
+        var lo = Math.floor(Math.pow(i / bars, 1.7) * 120) + 1;
+        var hi = Math.floor(Math.pow((i + 1) / bars, 1.7) * 120) + 1;
+        var sum = 0, n = 0;
+        for (var k = lo; k < hi && k < fbuf.length; k++){ sum += fbuf[k]; n++; }
+        v = n ? (sum / n) / 255 : 0;
+      }
+      var bh = Math.max(1, v * (h - 2));
+      sctx.fillStyle = mic.on ? "rgba(54,211,153," + (0.35 + v * 0.9) + ")" : "rgba(0,211,169,.16)";
+      sctx.fillRect(x, h - bh, bw, bh);
+    }
   }
 
   function drawWave(){
@@ -439,6 +488,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
   function readLevel(){
     if (!mic.an){ mic.level = 0; return; }
     mic.an.getByteTimeDomainData(mic.buf);
+    if (fbuf) mic.an.getByteFrequencyData(fbuf);
     var sum = 0, n = mic.buf.length;
     for (var i = 0; i < n; i++){ var v = (mic.buf[i] - 128) / 128; sum += v * v; }
     var rms = Math.sqrt(sum / n);
@@ -453,6 +503,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
     micArc.setAttribute("stroke-dashoffset", String(CIRC - (CIRC * mic.level)));
     micNum.textContent = mic.on ? String(pct) : "0";
     drawWave();
+    drawSpec();
   }
 
   function setPill(kind, text){
@@ -463,7 +514,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
   function micOff(msg){
     if (mic.stream) mic.stream.getTracks().forEach(function(t){ t.stop(); });
     if (mic.ctx && mic.ctx.state !== "closed") mic.ctx.close();
-    mic.on = false; mic.stream = null; mic.ctx = null; mic.an = null; mic.buf = null; mic.level = 0;
+    mic.on = false; mic.stream = null; mic.ctx = null; mic.an = null; mic.buf = null; mic.level = 0; fbuf = null;
     micBlocked = (msg === "blocked");
     setPill(msg === "blocked" ? "blocked" : "tap", msg === "blocked" ? "Mic blocked" : "Tap to listen");
     $("micLbl").textContent = msg === "blocked" ? "MIC BLOCKED" : "MIC OFF";
@@ -482,6 +533,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
       mic.an = mic.ctx.createAnalyser();
       mic.an.fftSize = 1024;
       mic.buf = new Uint8Array(mic.an.fftSize);
+      fbuf = new Uint8Array(mic.an.frequencyBinCount);
       src.connect(mic.an);
       if (mic.ctx.state === "suspended") mic.ctx.resume();
       mic.on = true; micBlocked = false;
@@ -547,7 +599,22 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
       : "OFFLINE";
   }
 
+  function engineStr(){
+    var ua = navigator.userAgent;
+    var m = ua.match(/(Edg|OPR|Chrome|Firefox|Version)\/(\d+)/);
+    if (!m) return "N/A";
+    var name = { Edg:"EDGE", OPR:"OPERA", Chrome:"CHROME", Firefox:"FIREFOX", Version:"SAFARI" }[m[1]] || m[1];
+    return name + " " + m[2];
+  }
+  function platformStr(){
+    var p = (navigator.userAgentData && navigator.userAgentData.platform) || navigator.platform || "";
+    if (/android/i.test(navigator.userAgent)) p = "ANDROID";
+    return (p || "N/A").toUpperCase();
+  }
+
   function initTelemetry(){
+    $("tEngine").textContent = engineStr();
+    $("tPlat").textContent = platformStr();
     $("tCores").textContent = navigator.hardwareConcurrency ? navigator.hardwareConcurrency + " THREADS" : "N/A";
     $("tMem").textContent = navigator.deviceMemory ? navigator.deviceMemory + " GB" : "N/A";
     $("tVoice").textContent = (window.SpeechRecognition || window.webkitSpeechRecognition) ? "READY" : "NONE";
@@ -627,7 +694,19 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
   $("modCall").addEventListener("click", function(){ location.href = "call.html"; });
   $("modLooks").addEventListener("click", function(){ openSheet("looksSheet"); });
   $("modInfo").addEventListener("click", function(){ openSheet("infoSheet"); });
-  $("modHome").addEventListener("click", function(){ closeSheets(); applyLook("hud"); });
+  $("modSys").addEventListener("click", function(){
+    var rows = [
+      ["Zone", $("tZone").textContent], ["Link", $("tNet").textContent], ["Mic", $("tMic").textContent],
+      ["Battery", $("tBat").textContent], ["Frame", $("tFps").textContent], ["Cores", $("tCores").textContent],
+      ["Memory", $("tMem").textContent], ["Viewport", $("tView").textContent], ["Voice", $("tVoice").textContent],
+      ["Engine", $("tEngine").textContent], ["Platform", $("tPlat").textContent],
+      ["Session", $("tUp").textContent], ["Look", currentLook === "hud" ? "HUD" : LOOKS[currentLook].n]
+    ];
+    $("sysList").innerHTML = rows.map(function(r){
+      return '<div class="srow"><span>' + r[0] + "</span><b>" + r[1] + "</b></div>";
+    }).join("");
+    openSheet("sysSheet");
+  });
   $("modFull").addEventListener("click", function(){
     var d = document;
     if (!d.fullscreenElement && !d.webkitFullscreenElement){
@@ -649,14 +728,16 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
   });
   document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeSheets(); });
   window.addEventListener("pagehide", function(){ micOff("off"); });
-  window.addEventListener("resize", function(){ sizeWave(); });
+  window.addEventListener("resize", function(){ sizeWave(); sizeSpec(); });
 
   /* ---------------- boot ---------------- */
   var saved = null;
   try { saved = localStorage.getItem("jarvis_hud_look"); } catch (e) {}
   applyLook(saved || "hud");
   sizeWave();
+  sizeSpec();
   drawWave();
+  drawSpec();
   initTelemetry();
   setPill("tap", "Tap to listen");
   requestAnimationFrame(frame);
