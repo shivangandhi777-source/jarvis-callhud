@@ -580,9 +580,11 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
     if (mic.stream) mic.stream.getTracks().forEach(function(t){ t.stop(); });
     if (mic.ctx && mic.ctx.state !== "closed") mic.ctx.close();
     mic.on = false; mic.stream = null; mic.ctx = null; mic.an = null; mic.buf = null; mic.level = 0; fbuf = null;
-    micBlocked = (msg === "blocked");
-    setPill(msg === "blocked" ? "blocked" : "tap", msg === "blocked" ? "Mic blocked" : "Tap to listen");
-    $("micLbl").textContent = msg === "blocked" ? "MIC BLOCKED" : "MIC OFF";
+    micBlocked = (msg === "blocked" || msg === "none");
+    var kind = (msg === "blocked" || msg === "none") ? msg : "off";
+    setPill(kind === "off" ? "tap" : "blocked",
+            kind === "blocked" ? "Mic blocked" : (kind === "none" ? "No microphone" : "Tap to listen"));
+    $("micLbl").textContent = kind === "blocked" ? "MIC BLOCKED" : (kind === "none" ? "NO MIC" : "MIC OFF");
     $("micDot").className = "dot warn";
     $("modVoice").classList.remove("on");
   }
@@ -608,7 +610,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
       $("modVoice").classList.add("on");
     }).catch(function(err){
       var denied = err && (err.name === "NotAllowedError" || err.name === "SecurityError");
-      micOff(denied ? "blocked" : "off");
+      micOff(denied ? "blocked" : "none");
     });
   }
 
