@@ -49,9 +49,9 @@ body{
 
 /* ---------- shell ---------- */
 #hud{
-  position:relative;z-index:1;height:100%;display:grid;
+  position:relative;z-index:1;height:100%;width:100%;max-width:1240px;margin:0 auto;display:grid;
   grid-template-rows:auto 1fr auto auto;
-  gap:10px;
+  gap:9px;
   padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + var(--pad))
           calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + var(--pad));
 }
@@ -68,14 +68,14 @@ body{
 
 /* ---------- stage ---------- */
 #stage{
-  display:grid;grid-template-columns:104px minmax(0,1fr) 232px;
-  align-items:center;gap:14px;min-height:0;
+  display:grid;grid-template-columns:118px minmax(0,1fr) 262px;
+  align-items:center;gap:22px;min-height:0;
 }
 
 /* meters, left */
 #meters{display:flex;flex-direction:column;gap:14px;justify-self:start}
-.meter{width:84px;position:relative}
-.meter svg{display:block;width:84px;height:84px;transform:rotate(-90deg)}
+.meter{width:96px;position:relative}
+.meter svg{display:block;width:96px;height:96px;transform:rotate(-90deg)}
 .meter .track{fill:none;stroke:rgba(0,211,169,.16);stroke-width:1}
 .meter .val{fill:none;stroke:var(--mint);stroke-width:1.6;stroke-linecap:round;
   transition:stroke-dashoffset .18s linear,stroke .3s}
@@ -88,7 +88,7 @@ body{
 
 /* centre unit */
 #core{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:12px}
-#unit{width:min(100%,clamp(180px,34vh,320px));aspect-ratio:1;position:relative}
+#unit{width:min(100%,clamp(200px,44vh,400px));aspect-ratio:1;position:relative}
 #unit svg{width:100%;height:100%;display:block;overflow:visible}
 #unit .tick{stroke:var(--acc);stroke-width:.9;opacity:.22}
 #unit .tick.major{opacity:.45}
@@ -120,11 +120,11 @@ body{
 #wave{width:min(100%,320px);height:34px;display:block}
 
 /* telemetry, right */
-#tele{justify-self:end;width:100%;max-width:232px;display:flex;flex-direction:column;gap:0}
+#tele{justify-self:end;width:100%;max-width:262px;display:flex;flex-direction:column;gap:0}
 .trow{display:flex;align-items:baseline;justify-content:space-between;gap:10px;
-  padding:3.5px 0;border-bottom:1px solid rgba(0,211,169,.08)}
-.trow span{font-size:8.5px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
-.trow b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10px;font-weight:400;
+  padding:4.5px 0;border-bottom:1px solid rgba(0,211,169,.08)}
+.trow span{font-size:9px;letter-spacing:.22em;text-transform:uppercase;color:var(--faint);white-space:nowrap}
+.trow b{font-family:ui-monospace,"SF Mono",Menlo,monospace;font-size:10.5px;font-weight:400;
   color:var(--ink);letter-spacing:.02em;text-align:right;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .trow b.dim{color:var(--grey)}
 
@@ -209,6 +209,7 @@ body{
 }
 @media (max-width:520px){
   #tele .trow.opt{display:none}
+  #tele .trow.extra{display:none}
   .mod .ring{width:36px;height:36px}
   .mod svg{width:15px;height:15px}
   .mod .cap{font-size:6.5px;letter-spacing:.14em}
@@ -288,12 +289,14 @@ body{
     <aside id="tele">
       <div class="trow"><span>Zone</span><b id="tZone">—</b></div>
       <div class="trow"><span>Link</span><b id="tNet">—</b></div>
+      <div class="trow"><span>Mic</span><b id="tMic">OFF</b></div>
+      <div class="trow"><span>Frame</span><b id="tFps">—</b></div>
       <div class="trow"><span>Battery</span><b id="tBat">—</b></div>
       <div class="trow"><span>Cores</span><b id="tCores">—</b></div>
-      <div class="trow opt"><span>Memory</span><b id="tMem">—</b></div>
-      <div class="trow opt"><span>Viewport</span><b id="tView">—</b></div>
+      <div class="trow opt extra"><span>Memory</span><b id="tMem">—</b></div>
+      <div class="trow opt extra"><span>Viewport</span><b id="tView">—</b></div>
       <div class="trow opt"><span>Voice</span><b id="tVoice">—</b></div>
-      <div class="trow opt"><span>Session</span><b id="tUp">—</b></div>
+      <div class="trow opt extra"><span>Session</span><b id="tUp">—</b></div>
       <div class="trow"><span>Look</span><b id="tLook">HUD</b></div>
     </aside>
   </main>
@@ -395,6 +398,12 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
 
   /* ---------------- microphone ---------------- */
   var mic = { on:false, stream:null, ctx:null, an:null, buf:null, level:0 };
+  var micBlocked = false, fps = 0, frames = 0, fpsAt = performance.now();
+  setInterval(function(){
+    var now = performance.now();
+    fps = Math.round(frames * 1000 / (now - fpsAt));
+    frames = 0; fpsAt = now;
+  }, 1000);
   var wave = $("wave"), wctx = wave.getContext("2d");
   var micArc = $("micArc"), micNum = $("micNum"), pill = $("pill"), pillText = $("pillText");
   var CIRC = 232.5;
@@ -438,6 +447,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
 
   function frame(){
     requestAnimationFrame(frame);
+    frames++;
     readLevel();
     var pct = Math.round(mic.level * 100);
     micArc.setAttribute("stroke-dashoffset", String(CIRC - (CIRC * mic.level)));
@@ -454,6 +464,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
     if (mic.stream) mic.stream.getTracks().forEach(function(t){ t.stop(); });
     if (mic.ctx && mic.ctx.state !== "closed") mic.ctx.close();
     mic.on = false; mic.stream = null; mic.ctx = null; mic.an = null; mic.buf = null; mic.level = 0;
+    micBlocked = (msg === "blocked");
     setPill(msg === "blocked" ? "blocked" : "tap", msg === "blocked" ? "Mic blocked" : "Tap to listen");
     $("micLbl").textContent = msg === "blocked" ? "MIC BLOCKED" : "MIC OFF";
     $("micDot").className = "dot warn";
@@ -473,7 +484,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
       mic.buf = new Uint8Array(mic.an.fftSize);
       src.connect(mic.an);
       if (mic.ctx.state === "suspended") mic.ctx.resume();
-      mic.on = true;
+      mic.on = true; micBlocked = false;
       setPill("live", "Listening");
       $("micLbl").textContent = "MIC LIVE";
       $("micDot").className = "dot live";
@@ -525,6 +536,8 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
       $("batArc").setAttribute("stroke-dashoffset", String(CIRC));
       $("batNum").textContent = "—";
     }
+    $("tMic").textContent = mic.on ? "LIVE" : (micBlocked ? "BLOCKED" : "OFF");
+    $("tFps").textContent = fps ? fps + " FPS" : "—";
     var on = navigator.onLine;
     $("linkLbl").textContent = on ? "LINK ONLINE" : "LINK OFFLINE";
     $("linkDot").className = "dot" + (on ? "" : " warn");
