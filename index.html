@@ -43,7 +43,9 @@ body{
 /* ---------- scene behind everything (mountain looks) ---------- */
 #scene{
   position:fixed;inset:0;z-index:0;opacity:0;transition:opacity .6s ease;
-  pointer-events:none;filter:saturate(.85) brightness(.75);
+  pointer-events:none;filter:saturate(.8) brightness(.62);
+  -webkit-mask-image:linear-gradient(transparent 4%,#000 38%,#000 100%);
+  mask-image:linear-gradient(transparent 4%,#000 38%,#000 100%);
 }
 #scene svg{width:100%;height:100%;display:block}
 
@@ -75,6 +77,8 @@ body{
 /* meters, left */
 #meters{display:flex;flex-direction:column;gap:14px;justify-self:start}
 #spec{display:block;width:96px;height:38px}
+.histwrap{width:96px}
+#hist{display:block;width:96px;height:30px;border-bottom:1px solid rgba(0,211,169,.18)}
 .meter{width:96px;position:relative}
 .meter svg{display:block;width:96px;height:96px;transform:rotate(-90deg)}
 .meter .track{fill:none;stroke:rgba(0,211,169,.16);stroke-width:1}
@@ -89,7 +93,9 @@ body{
 
 /* centre unit */
 #core{display:flex;flex-direction:column;align-items:center;justify-content:center;min-height:0;gap:12px}
-#unit{width:min(100%,clamp(200px,44vh,400px));aspect-ratio:1;position:relative}
+#unit{width:min(100%,clamp(210px,46vh,400px));aspect-ratio:1;position:relative}
+#unit::before{content:"";position:absolute;inset:-18%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,rgba(0,211,169,.10) 0%,rgba(0,211,169,.05) 38%,transparent 62%)}
 #unit svg{width:100%;height:100%;display:block;overflow:visible}
 #unit .tick{stroke:var(--acc);stroke-width:.9;opacity:.22}
 #unit .tick.major{opacity:.45}
@@ -149,7 +155,7 @@ body{
 
 #build{
   text-align:center;font-size:8px;letter-spacing:.3em;text-transform:uppercase;
-  color:rgba(139,151,158,.42);padding-top:2px;
+  color:rgba(139,151,158,.42);padding:4px 0 2px;line-height:1;
 }
 
 /* ---------- overlays ---------- */
@@ -201,6 +207,8 @@ body{
   .meter{width:50px}
   .meter svg{width:50px;height:50px}
   #spec{width:50px;height:26px}
+  .histwrap{width:50px}
+  #hist{width:50px;height:22px}
   .meter .num{font-size:10px}
   .meter .cap{font-size:6.5px;letter-spacing:.18em}
   #core{grid-area:core}
@@ -265,6 +273,10 @@ body{
         <span class="cap">BAT</span>
       </div>
       <canvas id="spec" aria-label="Input spectrum"></canvas>
+      <div class="histwrap">
+        <canvas id="hist" aria-label="Input history"></canvas>
+        <span class="cap">Input</span>
+      </div>
     </aside>
 
     <div id="core">
@@ -422,9 +434,14 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
     fps = Math.round(frames * 1000 / (now - fpsAt));
     frames = 0; fpsAt = now;
   }, 1000);
+  setInterval(function(){
+    histData.push(mic.on ? mic.level : 0);
+    if (histData.length > 48) histData.shift();
+  }, 900);
   var wave = $("wave"), wctx = wave.getContext("2d");
   var micArc = $("micArc"), micNum = $("micNum"), pill = $("pill"), pillText = $("pillText");
   var spec = $("spec"), sctx = spec.getContext("2d"), fbuf = null;
+  var hist = $("hist"), hctx = hist.getContext("2d"), histData = [];
   var CIRC = 232.5;
 
   function sizeWave(){
@@ -463,6 +480,32 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
       sctx.fillStyle = mic.on ? "rgba(54,211,153," + (0.35 + v * 0.9) + ")" : "rgba(0,211,169,.16)";
       sctx.fillRect(x, h - bh, bw, bh);
     }
+  }
+
+  function sizeHist(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var r = hist.getBoundingClientRect();
+    hist.width = Math.max(1, Math.round(r.width * dpr));
+    hist.height = Math.max(1, Math.round(r.height * dpr));
+    hctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  function drawHist(){
+    var dpr = Math.min(window.devicePixelRatio || 1, 2);
+    var w = hist.width / dpr, h = hist.height / dpr;
+    hctx.clearRect(0, 0, w, h);
+    var n = 48;
+    if (!histData.length) return;
+    var step = w / (n - 1);
+    hctx.beginPath();
+    for (var i = 0; i < histData.length; i++){
+      var x = i * step;
+      var y = h - Math.max(0.6, histData[i] * (h - 3));
+      if (i === 0) hctx.moveTo(x, y); else hctx.lineTo(x, y);
+    }
+    hctx.strokeStyle = mic.on ? "rgba(54,211,153,.85)" : "rgba(0,211,169,.22)";
+    hctx.lineWidth = 1;
+    hctx.stroke();
   }
 
   function drawWave(){
@@ -504,6 +547,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
     micNum.textContent = mic.on ? String(pct) : "0";
     drawWave();
     drawSpec();
+    drawHist();
   }
 
   function setPill(kind, text){
@@ -648,7 +692,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
     document.documentElement.style.setProperty("--hair-2", l ? hexA(l.acc, .40) : "rgba(0,211,169,.40)");
     var scene = $("scene");
     scene.innerHTML = l ? prefixIds(l.svg, "sc") : "";
-    scene.style.opacity = l ? "0.16" : "0";
+    scene.style.opacity = l ? "0.30" : "0";
     try { localStorage.setItem("jarvis_hud_look", currentLook); } catch (e) {}
     buildLookList();
     tick();
@@ -728,7 +772,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
   });
   document.addEventListener("keydown", function(e){ if (e.key === "Escape") closeSheets(); });
   window.addEventListener("pagehide", function(){ micOff("off"); });
-  window.addEventListener("resize", function(){ sizeWave(); sizeSpec(); });
+  window.addEventListener("resize", function(){ sizeWave(); sizeSpec(); sizeHist(); });
 
   /* ---------------- boot ---------------- */
   var saved = null;
@@ -736,6 +780,7 @@ var LOOKS={"hokkaido-lavender":{"n": "Hokkaido Lavender", "acc": "#7a68a8", "svg
   applyLook(saved || "hud");
   sizeWave();
   sizeSpec();
+  sizeHist();
   drawWave();
   drawSpec();
   initTelemetry();
